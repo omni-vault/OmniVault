@@ -1,6 +1,6 @@
 {
   "name": "omnivault",
-  "version": "0.5.5",
+  "version": "0.5.6",
   "private": true,
   "description": "Browser extension client for multiple password managers",
   "type": "module",

@@ -1,6 +1,6 @@
 # Feature list
 
-As of 2026-10-26, version 0.5.5. This file is the tracking list: each row states whether **OmniVault** implements a feature
+As of 2026-11-23, version 0.5.6. This file is the tracking list: each row states whether **OmniVault** implements a feature
 and how it is tested. Whoever changes a provider updates the row in the same commit.
 
 **Legend**

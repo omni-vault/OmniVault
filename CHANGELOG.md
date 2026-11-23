@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.6 – 2026-11-23
 
 ### New
 - **Psono** as a new password manager (self-hosted or psono.pw), connected directly like Bitwarden: OmniVault signs in
