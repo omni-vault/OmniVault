@@ -6,7 +6,7 @@ vendor/build/
 __pycache__/
 *.pyc
 
-# Interne Projektdokumente liegen nur im claude.ai-Projekt, nie im Repository
+# Local notes that are not part of the repository
 /STAND.md
 /TODO.md
 /PROGRESS.md
