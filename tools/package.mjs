@@ -89,26 +89,37 @@ if (/@example\.(org|com)$/.test(geckoId)) {
   warnings.push(`Firefox add-on ID is still the placeholder "${geckoId}". Set the final ID in build.mjs before the first upload to addons.mozilla.org – it can't be changed afterwards.`);
 }
 
-// the source archive: exactly the files tracked by git, under omnivault-<version>/
-const dirty = execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim();
+// the source archive: exactly the files tracked by git, under omnivault-<version>/. In an unpacked source archive
+// (no git repository, e.g. during an add-on review) only the extension packages are built.
+let inGit = true;
+try {
+  execFileSync('git', ['rev-parse', '--is-inside-work-tree'], { stdio: 'ignore' });
+} catch {
+  inGit = false;
+}
+const dirty = inGit ? execFileSync('git', ['status', '--porcelain'], { encoding: 'utf8' }).trim() : '';
 if (dirty && !allowDirty) {
   console.error('The working tree has uncommitted changes; the source archive would not match a commit.\n'
     + 'Commit them, or run with --allow-dirty for a local test.');
   process.exit(1);
 }
-const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
-const prefix = `omnivault-${version}`;
-const sources = [];
-for (const f of tracked) {
-  if (!(await stat(f).catch(() => null))?.isFile()) continue; // deleted in the working tree
-  sources.push({ name: `${prefix}/${f}`, data: await readFile(f) });
-}
-
 const results = [
   [`omnivault-${version}-chrome.zip`, await packDir('dist/chrome')],
   [`omnivault-${version}-firefox.zip`, await packDir('dist/firefox')],
-  [`omnivault-${version}-source.zip`, zip(sources)],
 ];
+if (inGit) {
+  const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+  const prefix = `omnivault-${version}`;
+  const sources = [];
+  for (const f of tracked) {
+    if (!(await stat(f).catch(() => null))?.isFile()) continue; // deleted in the working tree
+    sources.push({ name: `${prefix}/${f}`, data: await readFile(f) });
+  }
+  results.push([`omnivault-${version}-source.zip`, zip(sources)]);
+} else {
+  warnings.push('Not a git repository (for example an unpacked source archive): built the extension packages only, '
+    + 'without a new source archive.');
+}
 const { createHash } = await import('node:crypto');
 const sums = [];
 for (const [name, data] of results) {

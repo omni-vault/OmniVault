@@ -301,6 +301,8 @@ The packages uploaded to the browser stores are built from this repository witho
 - `npm install`, then `npm run package`. This builds `dist/chrome` and `dist/firefox` and writes
   `omnivault-<version>-chrome.zip`, `omnivault-<version>-firefox.zip` and `omnivault-<version>-source.zip` together
   with `SHA256SUMS` to `dist/packages/`. The archives are reproducible: the same sources give byte-identical files.
+  In an unpacked source archive (no git repository) the same command builds only the browser packages, which can be
+  compared with the uploaded ones.
 - The only build step for OmniVault's own code is esbuild, which combines OmniVault's own files from `src/` into one file per entry point;
   nothing is minified, and source maps are included. The third-party libraries in `vendor/` (OpenPGP.js, argon2id,
   @noble/ciphers, TweetNaCl.js, the Argon2 reference implementation) are shipped as separate files, built from unmodified upstream sources. How they are built
