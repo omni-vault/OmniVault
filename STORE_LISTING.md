@@ -56,7 +56,7 @@ Source code and documentation: https://github.com/omni-vault/OmniVault
 |---|---|
 | Homepage | https://omni-vault.github.io |
 | Support | https://github.com/omni-vault/OmniVault/issues |
-| Privacy policy | https://github.com/omni-vault/OmniVault/blob/main/PRIVACY.md (switch to the page on omni-vault.github.io once it is published) |
+| Privacy policy | https://omni-vault.github.io/privacy.html (shows PRIVACY.md; the full text on GitHub stays the source) |
 | License | Mozilla Public License 2.0 |
 
 ### Test instructions for reviewers
@@ -182,7 +182,7 @@ Master passwords are never stored. Decrypted keys and sign-in tokens are kept on
 
 Optional permissions (access to websites and self-hosted servers, Native Messaging, cookies for Passbolt) are requested only when you use the feature that needs them and can be withdrawn at any time in Firefox's add-on settings.
 
-Full policy: https://github.com/omni-vault/OmniVault/blob/main/PRIVACY.md
+Full policy: https://omni-vault.github.io/privacy.html
 ```
 
 ### Data collection consent (manifest)
@@ -216,3 +216,20 @@ Optional permissions: <all_urls> host access is requested only for self-hosted s
 ```
 
 Then add the [test instructions](#test-instructions-for-reviewers).
+
+## Keeping the texts in sync
+
+Four places describe the same permissions and data flows:
+
+1. `src/manifest.base.json` and the per-browser additions in `build.mjs` (permissions, host permissions,
+   `data_collection_permissions`)
+2. `PRIVACY.md` (the source of the privacy policy)
+3. `privacy.html` in the [omni-vault.github.io](https://github.com/omni-vault/omni-vault.github.io) repository, which
+   shows PRIVACY.md word for word with the same "Last updated" date
+4. This file (permission table, data-usage answers, AMO privacy summary)
+
+`test/store-listing.test.js` (part of `npm test`) checks 1 against 2 and 4: every permission and every origin the code
+requests must have a row in the permission table above, the table must not list permissions the package no longer
+asks for, and every Firefox data category must appear here and in PRIVACY.md. It cannot see the website: when
+PRIVACY.md changes, update `privacy.html` in the same step. Also read the store texts again before every submission,
+because the test checks names, not wording.
