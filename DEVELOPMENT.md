@@ -34,7 +34,7 @@ OmniVault is an independent project and is not affiliated with Bitwarden Inc., P
 ```bash
 npm install
 npm run build        # → dist/chrome, dist/firefox
-npm run package      # builds and packs dist/packages/: Chrome, Firefox and source package (reproducible) + SHA256SUMS
+npm run package      # builds and packs dist/packages/: Chrome, Firefox, local helper and source package (reproducible) + SHA256SUMS
 npm test             # unit tests: crypto test vectors, simulated servers and CLIs, import, tools
 npm run test:cli     # pass and gopass (real, with gpg), 1Password, LastPass and Dashlane (simulated CLIs) via the host;
                      # for "decrypt on open" a gpg wrapper counts the calls: none for the list, one per opened entry
