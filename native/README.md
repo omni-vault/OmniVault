@@ -44,10 +44,13 @@ OmniVault never sees your master password. The session belongs to the respective
 
 ## 2. Register the host
 
-The extension's Chrome ID is shown at `chrome://extensions` (developer mode).
+This folder is also published on its own as `omnivault-helper-<version>.zip` with every
+[release](https://github.com/omni-vault/OmniVault/releases). The ID of OmniVault from the Chrome Web Store is built
+into `install.py`; a build you loaded unpacked has its own ID, shown at `chrome://extensions` (developer mode).
 
 ```bash
-python3 install.py --chrome-id <EXTENSION-ID>   # Chrome, Chromium, Brave, Edge and Firefox
+python3 install.py                              # Chrome Web Store version (Chrome, Chromium, Brave, Edge) and Firefox
+python3 install.py --chrome-id <EXTENSION-ID>   # additionally an unpacked build
 python3 install.py --firefox-only               # Firefox only
 python3 install.py --uninstall                  # remove everything again
 ```
@@ -181,7 +184,7 @@ Browser extension ⇄ (native messaging, NaCl box) ⇄ keepassxc-proxy ⇄ KeePa
 
 1. In KeePassXC, turn on the integration under *Settings → Browser Integration*. Under *Advanced*, turn on the
    option "Allow keepassxc-proxy to list all entries …", otherwise OmniVault cannot show a list.
-2. Register the manifest: `python3 install.py --chrome-id <EXTENSION-ID> --keepassxc`. The script looks for
+2. Register the manifest: `python3 install.py --keepassxc` (add `--chrome-id <EXTENSION-ID>` for an unpacked build). The script looks for
    `keepassxc-proxy` (Linux `/usr/bin`, Snap `/snap/bin/keepassxc.proxy`, macOS in the application bundle, Windows in the
    installation folder); otherwise pass `--keepassxc-proxy PATH`. It creates a manifest under OmniVault's own
    name `org.omnivault.keepassxc`. KeePassXC's own manifest is left untouched: it only admits the official

@@ -1,6 +1,8 @@
 # Store listings
 
-Texts for the Chrome Web Store and for addons.mozilla.org (AMO), ready to paste. They describe version 0.5.6 and
+Texts for the Chrome Web Store and for addons.mozilla.org (AMO), ready to paste. The published listings are
+[OmniVault in the Chrome Web Store](https://chromewebstore.google.com/detail/CHROME_ITEM_ID) and
+[OmniVault on AMO](https://addons.mozilla.org/firefox/addon/omnivault@royaltysoft.works/). They describe version 0.5.6 and
 follow [PRIVACY.md](PRIVACY.md) and the permissions in [`src/manifest.base.json`](src/manifest.base.json) and
 [`build.mjs`](build.mjs). When a permission, a destination or a feature changes, update this file together with
 PRIVACY.md.
@@ -54,16 +56,16 @@ Source code and documentation: https://github.com/omni-vault/OmniVault
 
 | Field | Value |
 |---|---|
-| Homepage | https://omni-vault.github.io |
+| Homepage | https://omnivau.lt |
 | Support | https://github.com/omni-vault/OmniVault/issues |
-| Privacy policy | https://omni-vault.github.io/privacy.html (shows PRIVACY.md; the full text on GitHub stays the source) |
+| Privacy policy | https://omnivau.lt/privacy.html (shows PRIVACY.md; the full text on GitHub stays the source) |
 | License | Mozilla Public License 2.0 |
 
 ### Test instructions for reviewers
 
 ```
 OmniVault needs a password manager account to show anything. The quickest way is a free Bitwarden account (https://vault.bitwarden.com or https://vault.bitwarden.eu):
-1. Open OmniVault, click "Add account", choose Bitwarden and the region, enter the e-mail address and master password.
+1. Open OmniVault, click the plus sign at the top right, then "Add account", choose Bitwarden and the region, enter the e-mail address and master password.
 2. Add a login for any website in the vault (in OmniVault or Bitwarden's web vault), open that website and click the OmniVault icon in the login field, or press Ctrl+Shift+L.
 Inline autofill asks for access to all websites only when it is turned on in the settings; without it, filling works through the toolbar popup (activeTab).
 The local helper (native/) for pass, 1Password, KeePassXC and others is optional and not needed for the review.
@@ -76,9 +78,9 @@ The local helper (native/) for pass, 1Password, KeePassXC and others is optional
 | Field | Value |
 |---|---|
 | Category | Privacy & Security (under "Make Chrome Yours"); if not offered: Tools |
-| Language | English |
+| Language | English (a German listing with the German screenshots is optional) |
 | Description | see [Description](#description) |
-| Graphics | 128×128 icon is in the package; screenshots 1280×800 and the 440×280 promo tile come from `tools/store-screenshots.mjs` |
+| Graphics | Store icon 128×128 (`src/icons/icon128.png`, also in the package); five screenshots 1280×800 in English and German from `tools/store-screenshots.mjs`; small promo tile 440×280 and marquee 1400×560, made separately (the script only takes screenshots) |
 
 ### Privacy practices tab
 
@@ -147,7 +149,8 @@ Privacy policy URL: see [Links](#links).
 ## addons.mozilla.org
 
 Version 0.5.6 was submitted with an English description, the category Privacy & Security, MPL-2.0 and a short privacy
-policy. The texts below are the reference for the listing and for later versions.
+policy. The texts below are the reference for the listing and for later versions; the homepage and the privacy link
+point to omnivau.lt since the website moved there (December 2026).
 
 ### Listing
 
@@ -159,7 +162,7 @@ policy. The texts below are the reference for the listing and for later versions
 | Tags | `password manager`, `security`, `privacy`, `autofill`, `passkeys` |
 | Support e-mail | optional, leave empty unless a public address exists |
 | Support site | https://github.com/omni-vault/OmniVault/issues |
-| Homepage | https://omni-vault.github.io |
+| Homepage | https://omnivau.lt |
 | License | Mozilla Public License 2.0 |
 | Platforms | Firefox desktop only (`strict_min_version` 140.0 is not available on Android) |
 
@@ -182,7 +185,7 @@ Master passwords are never stored. Decrypted keys and sign-in tokens are kept on
 
 Optional permissions (access to websites and self-hosted servers, Native Messaging, cookies for Passbolt) are requested only when you use the feature that needs them and can be withdrawn at any time in Firefox's add-on settings.
 
-Full policy: https://omni-vault.github.io/privacy.html
+Full policy: https://omnivau.lt/privacy.html
 ```
 
 ### Data collection consent (manifest)
