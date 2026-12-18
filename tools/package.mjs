@@ -1,8 +1,8 @@
 // This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // Copyright (c) 2026 Die OmniVault-Mitwirkenden
-// Packs the store uploads from dist/ and a source archive for reviewers (addons.mozilla.org asks for the sources
-// of bundled code). The archives are reproducible: same files → same bytes (sorted entries, fixed timestamps).
+// Packs the store uploads from dist/, the local helper (native/) for the GitHub release, and a source archive for
+// reviewers (addons.mozilla.org asks for the sources of bundled code). The archives are reproducible: same files → same bytes (sorted entries, fixed timestamps).
 // Usage: npm run package  (builds first)   ·   node tools/package.mjs --allow-dirty  (source from a dirty tree)
 import { execFileSync } from 'node:child_process';
 import { readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
@@ -107,6 +107,15 @@ const results = [
   [`omnivault-${version}-chrome.zip`, await packDir('dist/chrome')],
   [`omnivault-${version}-firefox.zip`, await packDir('dist/firefox')],
 ];
+
+// the local helper for pass, gopass, 1Password, LastPass, Dashlane, Proton Pass and KeePassXC: people who install
+// OmniVault from a store have no clone of the repository, so the release carries native/ (with the license) on its own
+const helperPrefix = `omnivault-helper-${version}`;
+const helperFiles = (await filesUnder('native')).filter((f) => !f.split(sep).includes('__pycache__') && !f.endsWith('.pyc'));
+results.push([`${helperPrefix}.zip`, zip([
+  ...await Promise.all(helperFiles.map(async (f) => ({ name: `${helperPrefix}/${relative('native', f).split(sep).join('/')}`, data: await readFile(f) }))),
+  { name: `${helperPrefix}/LICENSE`, data: await readFile('LICENSE') },
+])]);
 if (inGit) {
   const tracked = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' }).split('\0').filter(Boolean);
   const prefix = `omnivault-${version}`;
