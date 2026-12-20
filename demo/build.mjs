@@ -47,8 +47,11 @@ await cp('demo/data.js', join(out, 'src/providers/demo-data.js'));
 
 // the popup page: same markup, loaded through the demo entry
 let html = await readFile('src/popup/popup.html', 'utf8');
-if (!html.includes('href="popup.css"') || !html.includes('<script type="module" src="popup.js"></script>')) throw new Error('demo: popup.html changed, update demo/build.mjs');
-html = html.replace('href="popup.css"', 'href="src/popup/popup.css"')
+const viewport = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+if (!html.includes('href="popup.css"') || !html.includes('<script type="module" src="popup.js"></script>') || !html.includes(viewport)) throw new Error('demo: popup.html changed, update demo/build.mjs');
+// the demo pages are part of the website but not meant for search results
+html = html.replace(viewport, `${viewport}\n  <meta name="robots" content="noindex">`)
+  .replace('href="popup.css"', 'href="src/popup/popup.css"')
   .replace('<script type="module" src="popup.js"></script>', '<script type="module" src="main.js"></script>');
 await writeFile(join(out, 'popup.html'), html);
 
