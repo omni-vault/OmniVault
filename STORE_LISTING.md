@@ -20,19 +20,15 @@ One place for all your password managers: search, copy and fill logins from seve
 
 Used for both stores. Chrome shows it as plain text; on AMO the bullets render as a list.
 
-Do not list the names of the helper-based password managers here: the Chrome Web Store rejected 0.5.6 for that line
-("excessive keywords", Dec 18, 2026). The full list lives in README.md. When a manager is added, update the count.
+Do not list password manager names or other brands in the description: the Chrome Web Store rejected 0.5.6 twice
+for "excessive keywords", first for the list of helper-based managers, then for the list of directly connected
+services (Dec 2026). Describe them in prose; the full list lives in README.md. When a manager is added, update the
+count.
 
 ```
 OmniVault works with 11 password managers and brings their entries into one interface. Search across all your accounts at once, copy and fill logins, sign in with passkeys and move entries between managers, without giving up the manager you already use.
 
-Connected directly (no extra software):
-• Bitwarden (bitwarden.com, bitwarden.eu), Vaultwarden and self-hosted Bitwarden
-• Passbolt v4 and v5
-• HashiCorp Vault / OpenBao (KV v2)
-• Psono
-
-Through an optional local helper on your computer: 7 more, among them some of the most widely used password managers. The README on GitHub lists all supported managers.
+OmniVault connects directly to popular cloud and self-hosted password managers, with no extra software. An optional local helper on your computer adds managers that come with a command-line tool, and a popular offline password database app. The README on GitHub lists all supported managers.
 
 Features
 • One search across all connected accounts
@@ -40,11 +36,11 @@ Features
 • Passkeys
 • Create and edit logins, notes, cards and identities
 • Move and copy entries between password managers
-• Password and passphrase generator, breach check (Have I Been Pwned, k-anonymity)
-• Import from KeePass (.kdbx), CSV and the export files of other password managers
+• Password and passphrase generator, check for leaked passwords (the password itself never leaves the browser)
+• Import from .kdbx files, CSV and the export files of other password managers
 • Side panel, keyboard shortcuts, 8 languages
 
-Privacy: There are no OmniVault servers. No telemetry, analytics or tracking. Your data goes only to the password manager servers you add yourself, and to programs on your own computer that you register yourself. Vaults are decrypted in the browser; master passwords are never stored.
+Privacy: There are no OmniVault servers. No telemetry, analytics or tracking. Your data goes only to the password manager servers you add yourself and to programs on your own computer that you register yourself. The optional leak check sends only the first 5 characters of a password's hash to a public breach database. Vaults are decrypted in the browser; master passwords are never stored.
 
 Permissions: Access to websites, to self-hosted servers, to programs on your computer and to cookies is optional. OmniVault asks for it only when you use a feature that needs it, and you can withdraw it at any time.
 
