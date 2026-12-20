@@ -20,8 +20,11 @@ One place for all your password managers: search, copy and fill logins from seve
 
 Used for both stores. Chrome shows it as plain text; on AMO the bullets render as a list.
 
+Do not list the names of the helper-based password managers here: the Chrome Web Store rejected 0.5.6 for that line
+("excessive keywords", Dec 18, 2026). The full list lives in README.md. When a manager is added, update the count.
+
 ```
-OmniVault brings the entries of several password managers into one interface. Search across all your accounts at once, copy and fill logins, sign in with passkeys and move entries between managers, without giving up the manager you already use.
+OmniVault works with 11 password managers and brings their entries into one interface. Search across all your accounts at once, copy and fill logins, sign in with passkeys and move entries between managers, without giving up the manager you already use.
 
 Connected directly (no extra software):
 • Bitwarden (bitwarden.com, bitwarden.eu), Vaultwarden and self-hosted Bitwarden
@@ -29,7 +32,7 @@ Connected directly (no extra software):
 • HashiCorp Vault / OpenBao (KV v2)
 • Psono
 
-Through an optional local helper: pass, gopass, 1Password (op), LastPass (lpass), Dashlane (dcli), Proton Pass (pass-cli) and KeePassXC.
+Through an optional local helper on your computer: 7 more, among them some of the most widely used password managers. The README on GitHub lists all supported managers.
 
 Features
 • One search across all connected accounts
@@ -38,7 +41,7 @@ Features
 • Create and edit logins, notes, cards and identities
 • Move and copy entries between password managers
 • Password and passphrase generator, breach check (Have I Been Pwned, k-anonymity)
-• Import from KeePass (.kdbx), CSV, Bitwarden, 1Password and Proton Pass exports
+• Import from KeePass (.kdbx), CSV and the export files of other password managers
 • Side panel, keyboard shortcuts, 8 languages
 
 Privacy: There are no OmniVault servers. No telemetry, analytics or tracking. Your data goes only to the password manager servers you add yourself, and to programs on your own computer that you register yourself. Vaults are decrypted in the browser; master passwords are never stored.
