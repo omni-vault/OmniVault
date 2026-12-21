@@ -20,7 +20,8 @@ One place for all your password managers: search, copy and fill logins from seve
 
 ### Description
 
-Used for both stores. Chrome shows it as plain text; on AMO the bullets render as a list.
+The text below is the Chrome Web Store description. AMO uses an earlier variant with the lists of supported password
+managers by name (AMO accepts it; its description is Markdown, not HTML).
 
 Do not list password manager names or other brands in the description: the Chrome Web Store rejected 0.5.6 twice
 for "excessive keywords", first for the list of helper-based managers, then for the list of directly connected
@@ -156,9 +157,9 @@ point to omnivau.lt since the website moved there (December 2026).
 | Field | Value |
 |---|---|
 | Summary | taken from the package (see top of this file) |
-| Description | see [Description](#description) |
+| Description | the variant with the manager lists (see [Description](#description)) |
 | Categories | Privacy & Security |
-| Tags | `password manager`, `security`, `privacy`, `autofill`, `passkeys` |
+| Tags | `password manager`, `privacy`, `security` |
 | Support e-mail | optional, leave empty unless a public address exists |
 | Support site | https://github.com/omni-vault/OmniVault/issues |
 | Homepage | https://omnivau.lt |
