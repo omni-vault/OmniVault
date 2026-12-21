@@ -30,6 +30,8 @@ const targets = {
         // Logins and vault items (incl. cards and identities) go – encrypted – to the servers the user adds
         data_collection_permissions: { required: ['authenticationInfo', 'personallyIdentifyingInfo', 'financialAndPaymentInfo'] },
       },
+      // data_collection_permissions needs Firefox for Android 142; without this the AMO linter warns
+      gecko_android: { strict_min_version: '142.0' },
     },
   },
 };
