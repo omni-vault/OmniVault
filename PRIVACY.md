@@ -1,6 +1,6 @@
 # OmniVault Privacy Policy
 
-*Last updated: December 18, 2026*
+*Last updated: December 21, 2026*
 
 OmniVault is a browser extension that shows the entries of the password managers you connect in one interface. This
 policy explains what data OmniVault handles, where it is kept and where it is sent. It applies to the OmniVault

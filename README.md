@@ -6,7 +6,7 @@ OmniVault brings the entries from several password managers into a single interf
 Chromium-based browsers. Search across all your accounts at once, copy and fill logins, sign in with passkeys, and
 move entries between managers – without giving up the manager you already use.
 
-**Website:** [omnivau.lt](https://omnivau.lt) · **Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/CHROME_ITEM_ID) ·
+**Website:** [omnivau.lt](https://omnivau.lt) · **Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/omnivault/nkikoegklogmlgcecbmfcamcgjmpjkpi) ·
 [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/omnivault/)
 
 > OmniVault is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Bitwarden
@@ -139,7 +139,7 @@ OmniVault follows your browser language; you can change it under *Settings → A
 
 ### From the browser's add-on store
 
-- **Chrome, Edge, Brave and other Chromium browsers:** [OmniVault in the Chrome Web Store](https://chromewebstore.google.com/detail/CHROME_ITEM_ID)
+- **Chrome, Edge, Brave and other Chromium browsers:** [OmniVault in the Chrome Web Store](https://chromewebstore.google.com/detail/omnivault/nkikoegklogmlgcecbmfcamcgjmpjkpi)
 - **Firefox 140 or later (desktop):** [OmniVault on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/omnivault/)
 
 Your browser keeps OmniVault up to date. Then continue with [Add your accounts](#3-add-your-accounts).

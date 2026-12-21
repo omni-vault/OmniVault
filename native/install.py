@@ -26,7 +26,7 @@ import sys
 
 FIREFOX_ID = "omnivault@royaltysoft.works"
 # ID of OmniVault in the Chrome Web Store (also used by Edge, Brave and other Chromium browsers that install from it)
-CHROME_STORE_ID = "CHROME_ITEM_ID"
+CHROME_STORE_ID = "nkikoegklogmlgcecbmfcamcgjmpjkpi"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SYSTEM = platform.system()
 

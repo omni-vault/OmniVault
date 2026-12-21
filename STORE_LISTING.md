@@ -1,7 +1,7 @@
 # Store listings
 
 Texts for the Chrome Web Store and for addons.mozilla.org (AMO), ready to paste. The published listings are
-[OmniVault in the Chrome Web Store](https://chromewebstore.google.com/detail/CHROME_ITEM_ID) and
+[OmniVault in the Chrome Web Store](https://chromewebstore.google.com/detail/omnivault/nkikoegklogmlgcecbmfcamcgjmpjkpi) and
 [OmniVault on AMO](https://addons.mozilla.org/en-US/firefox/addon/omnivault/). They describe version 0.5.6 and
 follow [PRIVACY.md](PRIVACY.md) and the permissions in [`src/manifest.base.json`](src/manifest.base.json) and
 [`build.mjs`](build.mjs). When a permission, a destination or a feature changes, update this file together with
@@ -163,7 +163,7 @@ point to omnivau.lt since the website moved there (December 2026).
 | Support site | https://github.com/omni-vault/OmniVault/issues |
 | Homepage | https://omnivau.lt |
 | License | Mozilla Public License 2.0 |
-| Platforms | Firefox desktop only (`strict_min_version` 140.0 is not available on Android) |
+| Platforms | Firefox desktop only (desktop `strict_min_version` 140.0; `gecko_android.strict_min_version` 142.0 is set only because `data_collection_permissions` needs it, leave Android unchecked on upload) |
 
 ### Privacy policy (AMO field)
 
