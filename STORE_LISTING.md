@@ -2,7 +2,7 @@
 
 Texts for the Chrome Web Store and for addons.mozilla.org (AMO), ready to paste. The published listings are
 [OmniVault in the Chrome Web Store](https://chromewebstore.google.com/detail/CHROME_ITEM_ID) and
-[OmniVault on AMO](https://addons.mozilla.org/firefox/addon/omnivault@royaltysoft.works/). They describe version 0.5.6 and
+[OmniVault on AMO](https://addons.mozilla.org/en-US/firefox/addon/omnivault/). They describe version 0.5.6 and
 follow [PRIVACY.md](PRIVACY.md) and the permissions in [`src/manifest.base.json`](src/manifest.base.json) and
 [`build.mjs`](build.mjs). When a permission, a destination or a feature changes, update this file together with
 PRIVACY.md.

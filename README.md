@@ -7,7 +7,7 @@ Chromium-based browsers. Search across all your accounts at once, copy and fill 
 move entries between managers – without giving up the manager you already use.
 
 **Website:** [omnivau.lt](https://omnivau.lt) · **Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/CHROME_ITEM_ID) ·
-[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/omnivault@royaltysoft.works/)
+[Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/omnivault/)
 
 > OmniVault is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Bitwarden
 > Inc., Passbolt S.A., Proton AG, AgileBits Inc. (1Password), LastPass US LP, Dashlane SAS or esaqa GmbH (Psono). All trademarks
@@ -140,7 +140,7 @@ OmniVault follows your browser language; you can change it under *Settings → A
 ### From the browser's add-on store
 
 - **Chrome, Edge, Brave and other Chromium browsers:** [OmniVault in the Chrome Web Store](https://chromewebstore.google.com/detail/CHROME_ITEM_ID)
-- **Firefox 140 or later (desktop):** [OmniVault on Firefox Add-ons](https://addons.mozilla.org/firefox/addon/omnivault@royaltysoft.works/)
+- **Firefox 140 or later (desktop):** [OmniVault on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/omnivault/)
 
 Your browser keeps OmniVault up to date. Then continue with [Add your accounts](#3-add-your-accounts).
 
