@@ -1,6 +1,6 @@
 # Web demo of the popup
 
-The project site (omni-vault.github.io) shows the extension's **real popup**, not a replica. Popup and
+The project site ([omnivau.lt](https://omnivau.lt), repository omni-vault.github.io) shows the extension's **real popup**, not a replica. Popup and
 background run unmodified as ES modules in a web page; only two files are replaced:
 
 | File in the demo build | Source | Purpose |

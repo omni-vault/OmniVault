@@ -3,6 +3,7 @@
   "version": "0.5.6",
   "private": true,
   "description": "Browser extension client for multiple password managers",
+  "homepage": "https://omnivau.lt",
   "type": "module",
   "scripts": {
     "build": "node build.mjs",

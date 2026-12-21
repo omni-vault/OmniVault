@@ -5,14 +5,15 @@
 """
 Installs (or removes) the OmniVault native messaging host for the current user.
 
-  python3 install.py --chrome-id <EXTENSION_ID>     # Chrome/Chromium/Brave/Edge + Firefox
+  python3 install.py                               # Chrome Web Store version (Chromium browsers) + Firefox
+  python3 install.py --chrome-id <EXTENSION_ID>     # additionally an unpacked build (ID from chrome://extensions)
   python3 install.py --firefox-only
-  python3 install.py --chrome-id <ID> --keepassxc   # also connect KeePassXC (via its own keepassxc-proxy)
+  python3 install.py --keepassxc                    # also connect KeePassXC (via its own keepassxc-proxy)
   python3 install.py --uninstall
 
 One host (org.omnivault.host) serves Proton Pass (`pass-cli`), pass (+ gpg), gopass (+ gpg), 1Password (`op`),
-LastPass (`lpass`) and Dashlane (`dcli`). The Chrome extension ID is shown on chrome://extensions (developer mode); Firefox uses the
-fixed add-on ID. Only the Python 3 standard library is required; each CLI is installed and unlocked separately.
+LastPass (`lpass`) and Dashlane (`dcli`). The ID of OmniVault from the Chrome Web Store is always allowed; an unpacked
+build has an ID of its own, shown on chrome://extensions (developer mode). Firefox uses the fixed add-on ID. Only the Python 3 standard library is required; each CLI is installed and unlocked separately.
 """
 import argparse
 import json
@@ -24,6 +25,8 @@ import stat
 import sys
 
 FIREFOX_ID = "omnivault@royaltysoft.works"
+# ID of OmniVault in the Chrome Web Store (also used by Edge, Brave and other Chromium browsers that install from it)
+CHROME_STORE_ID = "nkikoegklogmlgcecbmfcamcgjmpjkpi"
 HERE = os.path.dirname(os.path.abspath(__file__))
 SYSTEM = platform.system()
 
@@ -163,7 +166,7 @@ def remove_legacy(dirs):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--chrome-id", action="append", default=[], help="ID of the OmniVault extension in Chrome (can be given more than once)")
+    ap.add_argument("--chrome-id", action="append", default=[], help="ID of an unpacked OmniVault build in Chrome, in addition to the Chrome Web Store version (can be given more than once)")
     ap.add_argument("--firefox-only", action="store_true")
     ap.add_argument("--chrome-profile-dir", help="for tests only: Chromium user data folder (--user-data-dir)")
     ap.add_argument("--uninstall", action="store_true")
@@ -192,7 +195,8 @@ def main():
         shutil.rmtree(install_dir(), ignore_errors=True)
         return
 
-    if not a.firefox_only and not a.chrome_id:
+    chrome_ids = list(dict.fromkeys(([CHROME_STORE_ID] if re.fullmatch(r"[a-p]{32}", CHROME_STORE_ID) else []) + a.chrome_id))
+    if not a.firefox_only and not chrome_ids:
         ap.error("--chrome-id is missing (or pass --firefox-only)")
     remove_legacy(dirs)
     written = []
@@ -207,7 +211,7 @@ def main():
         hosts.append({"name": KEEPASSXC_HOST, "proxy": os.path.abspath(proxy), "desc": "OmniVault – KeePassXC (keepassxc-proxy)"})
     for host in hosts:
         path = host["proxy"] if "proxy" in host else install_host_files(host)
-        chrome, firefox = manifests(host, path, a.chrome_id)
+        chrome, firefox = manifests(host, path, chrome_ids)
         if SYSTEM == "Windows":
             import winreg
             base = install_dir()

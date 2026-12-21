@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### New
+- **OmniVault is in the Chrome Web Store and on Firefox Add-ons.** The website moved to [omnivau.lt](https://omnivau.lt);
+  the old address omni-vault.github.io forwards there. The README now starts with the store links; building from
+  source is still described.
+- **Local helper as its own download:** every release carries `omnivault-helper-<version>.zip` (the `native/` folder
+  with the license), so you don't need a clone of the repository for pass, gopass, 1Password, LastPass, Dashlane,
+  Proton Pass or KeePassXC. `npm run package` builds it.
+- **`install.py` knows OmniVault's Chrome Web Store ID:** `python3 install.py` is enough for the store version;
+  `--chrome-id` is only needed for a build you loaded unpacked (and is added to the store ID, not instead of it).
+
 ## 0.5.6 – 2026-11-23
 
 ### New

@@ -6,6 +6,9 @@ OmniVault brings the entries from several password managers into a single interf
 Chromium-based browsers. Search across all your accounts at once, copy and fill logins, sign in with passkeys, and
 move entries between managers – without giving up the manager you already use.
 
+**Website:** [omnivau.lt](https://omnivau.lt) · **Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/omnivault/nkikoegklogmlgcecbmfcamcgjmpjkpi) ·
+[Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/omnivault/)
+
 > OmniVault is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Bitwarden
 > Inc., Passbolt S.A., Proton AG, AgileBits Inc. (1Password), LastPass US LP, Dashlane SAS or esaqa GmbH (Psono). All trademarks
 > belong to their owners.
@@ -134,8 +137,18 @@ OmniVault follows your browser language; you can change it under *Settings → A
 
 ## Installation
 
-OmniVault is not yet available in the Chrome Web Store or on addons.mozilla.org. For now you build it from source
-and load it into your browser.
+### From the browser's add-on store
+
+- **Chrome, Edge, Brave and other Chromium browsers:** [OmniVault in the Chrome Web Store](https://chromewebstore.google.com/detail/omnivault/nkikoegklogmlgcecbmfcamcgjmpjkpi)
+- **Firefox 140 or later (desktop):** [OmniVault on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/omnivault/)
+
+Your browser keeps OmniVault up to date. Then continue with [Add your accounts](#3-add-your-accounts).
+
+### From source
+
+To try the newest code or to check the build yourself, build OmniVault from source and load it into your browser.
+The packages in the stores are built the same way (`npm run package`); the checksums of each release are on its
+[GitHub release](https://github.com/omni-vault/OmniVault/releases).
 
 ### 1. Build
 
@@ -185,14 +198,19 @@ tools – you install them and sign in yourself.
 
 1. Install the official tool and sign in in your terminal, then check that it works:
    `pass ls`, `gopass ls`, `op whoami`, `lpass status`, `dcli status` or `pass-cli info`.
-2. Register the helper. Find your extension ID on `chrome://extensions` (Developer mode must be on):
+2. Get the helper: download `omnivault-helper-<version>.zip` from the
+   [latest release](https://github.com/omni-vault/OmniVault/releases/latest) and unpack it, or use the `native/`
+   folder of a clone. Then register it:
 
    ```bash
-   cd native
-   python3 install.py --chrome-id <EXTENSION-ID>   # Chromium browsers and Firefox
+   cd omnivault-helper-<version>                   # or: cd native
+   python3 install.py                              # OmniVault from the Chrome Web Store, and Firefox
+   python3 install.py --chrome-id <EXTENSION-ID>   # additionally a build you loaded unpacked
    python3 install.py --firefox-only               # Firefox only
    python3 install.py --uninstall                  # remove everything again
    ```
+
+   The ID of an unpacked build is shown on `chrome://extensions` (Developer mode must be on).
 
 3. In OmniVault, add the account and click *Connect*. Your browser asks once for permission to communicate with
    native applications. For pass and gopass you can choose to *decrypt items only when opening, copying or
@@ -228,8 +246,8 @@ OmniVault and KeePassXC.
 2. Register OmniVault with the proxy:
 
    ```bash
-   cd native
-   python3 install.py --chrome-id <EXTENSION-ID> --keepassxc
+   cd native                                       # or the unpacked omnivault-helper-<version> folder
+   python3 install.py --keepassxc                  # add --chrome-id <EXTENSION-ID> for an unpacked build
    ```
 
    The script finds `keepassxc-proxy` in the usual places; otherwise pass `--keepassxc-proxy <PATH>`. It doesn't
@@ -299,8 +317,8 @@ The packages uploaded to the browser stores are built from this repository witho
 
 - Node.js 22 (tested with 22.22.0), npm, and esbuild 0.28.2 (pinned in `package.json`) on Linux, macOS or Windows.
 - `npm install`, then `npm run package`. This builds `dist/chrome` and `dist/firefox` and writes
-  `omnivault-<version>-chrome.zip`, `omnivault-<version>-firefox.zip` and `omnivault-<version>-source.zip` together
-  with `SHA256SUMS` to `dist/packages/`. The archives are reproducible: the same sources give byte-identical files.
+  `omnivault-<version>-chrome.zip`, `omnivault-<version>-firefox.zip`, `omnivault-helper-<version>.zip` (the local
+  helper) and `omnivault-<version>-source.zip` together with `SHA256SUMS` to `dist/packages/`. The archives are reproducible: the same sources give byte-identical files.
   In an unpacked source archive (no git repository) the same command builds only the browser packages, which can be
   compared with the uploaded ones.
 - The only build step for OmniVault's own code is esbuild, which combines OmniVault's own files from `src/` into one file per entry point;
