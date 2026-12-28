@@ -26,19 +26,37 @@ export async function fillItem(i) {
     // a form of another site embedded in the page: once per pair of sites
     if (!await ask(t('Das Formular stammt von {frame} und ist in {page} eingebettet. Dort ausfüllen? OmniVault fragt für diese Kombination nicht noch einmal.',
       { frame: r.confirm.map(hostPort).join(', '), page: hostPort(r.top) }), { ok: t('Ausfüllen') })) return;
-    r = await call('fill', { ...args, allow: { top: r.top, frames: r.confirm } });
+    args.allow = { top: r.top, frames: r.confirm };
+    r = await call('fill', args);
+  }
+  if (r.insecure) {
+    if (!await ask(t('{host} ist unverschlüsselt (http), dieser Login ist aber für https gespeichert. Andere im Netzwerk könnten das Passwort mitlesen. Trotzdem ausfüllen?', { host: hostPort(r.insecure) }), { ok: t('Trotzdem ausfüllen'), danger: true })) return;
+    r = await call('fill', { ...args, allowHttp: r.insecure });
   }
   if (!r.filled) {
     if (r.hidden?.length) return toast(t('Das eingebettete Formular von {origin} ist verdeckt oder unsichtbar und wurde nicht ausgefüllt.', { origin: hostPort(r.hidden[0]) }));
     if (i.type === 'login') return toast(r.noAccess ? t('Kein Anmeldeformular gefunden. Eingebettete Formulare anderer Websites erreicht OmniVault nur mit Zugriff auf Webseiten.') : t('Kein Anmeldeformular gefunden'));
     return toast(r.noAccess ? t('Kein passendes Formular gefunden. Eingebettete Formulare anderer Websites erreicht OmniVault nur mit Zugriff auf Webseiten.') : t('Kein passendes Formular gefunden'));
   }
+  if (force) await offerAddress(i, tab).catch((e) => toast(e.message));
   if (windowed) {
     toast(t('Ausgefüllt'));
     await ext.windows.update(tab.windowId, { focused: true });
   } else if (await isToolbarPopup()) {
     window.close();
   } else toast(t('Ausgefüllt'));
+}
+
+/** A login without any address was filled here: offer to remember the site, so it is found and checked next time. */
+async function offerAddress(i, tab) {
+  if (i.uris?.length || !i.canEdit || !S.state.providers.find((p) => p.id === i.provider)?.capabilities?.write) return;
+  const { origin, host } = new URL(tab.url);
+  if (!await ask(t('Für „{name}“ ist keine Website gespeichert. {host} hinzufügen?', { name: i.name, host }), { ok: t('Hinzufügen'), cancel: t('Nein') })) return;
+  const item = await call('item', { accountId: i.accountId, itemId: i.id });
+  await call('saveItem', { accountId: i.accountId, itemId: i.id, data: {
+    type: 'login', name: item.name, username: item.username ?? '', password: item.password ?? '', totp: item.totp ?? '', uris: [origin],
+    notes: item.notes ?? '', folderId: item.folderId ?? null, favorite: !!item.favorite,
+  } });
 }
 
 export function renderItems() {
@@ -87,10 +105,13 @@ function itemNode(i) {
     className: 'secondary',
     onclick: async (e) => {
       e.stopPropagation();
-      const v = await call('secret', { accountId: i.accountId, itemId: i.id, field });
-      await copy(field === 'totp' ? v?.code : v, field === 'totp' ? t('TOTP ({s} s)', { s: v?.remaining }) : label);
+      try {
+        const v = await call('secret', { accountId: i.accountId, itemId: i.id, field });
+        await copy(field === 'totp' ? v?.code : v, field === 'totp' ? t('TOTP ({s} s)', { s: v?.remaining }) : label);
+      } catch (x) { toast(x.message); }
     },
   }, label);
+  const open = () => openItem(i.accountId, i.id).catch((x) => toast(x.message));
   const host = i.uris?.[0] ? hostOf(i.uris[0]) : '';
   const meta = [i.username ?? i.subtitle, host, i.folder].filter(Boolean).join(' · ');
   // matches a login form embedded in the page, not the page itself
@@ -98,8 +119,8 @@ function itemNode(i) {
   return el('div', {
     className: 'item', vars: { '--acc-h': i.accountHue }, 'data-account': i.accountId, 'data-id': i.id,
     tabindex: '0', role: 'button', 'aria-label': t('{name} öffnen', { name: i.name }),
-    onclick: () => openItem(i.accountId, i.id),
-    onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) openItem(i.accountId, i.id); },
+    onclick: () => open(),
+    onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(); },
   },
   el('div', { className: 'top' },
     el('span', { className: 'type-ico', title: TYPE_LABEL[i.type] ?? '' }, typeIcon(i.type)),

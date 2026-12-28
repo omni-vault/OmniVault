@@ -254,7 +254,10 @@ export function parseEncString(s) {
   }
 }
 
-/** Decrypt a symmetric EncString (AES-256-CBC, optionally HMAC-SHA256 authenticated). */
+/**
+ * Decrypt a symmetric EncString (AES-256-CBC with HMAC-SHA256). Values without a MAC are accepted only under a key
+ * without a MAC part (32 bytes, very old accounts); otherwise a server could change values unnoticed.
+ */
 export async function decryptSym(encString, key) {
   const e = typeof encString === 'string' ? parseEncString(encString) : encString;
   if (e.type === 7) return (await openCose(e.cose, key)).bytes;
@@ -265,6 +268,9 @@ export async function decryptSym(encString, key) {
     if (!equalBytes(mac, e.mac)) throw new ProviderError(t('MAC-Prüfung fehlgeschlagen'), 'crypto');
   } else if (e.type !== 0) {
     throw new ProviderError(t('Kein symmetrischer EncString (Typ {type})', { type: e.type }), 'crypto');
+  } else if (key.mac) {
+    // type 0 carries no MAC: under a key that has one it can only come from someone who left it out on purpose
+    throw new ProviderError(t('Der Wert ist nicht gegen Veränderung geschützt'), 'crypto');
   }
   const k = await subtle.importKey('raw', key.enc, 'AES-CBC', false, ['decrypt']);
   return new Uint8Array(await subtle.decrypt({ name: 'AES-CBC', iv: e.iv }, k, e.ct));

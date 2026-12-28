@@ -17,7 +17,7 @@ import { emergencyAccounts, renderEmergency, resetEmergency } from './emergency.
 import { renderSend, resetSend, sendAccounts } from './send.js';
 import { S, accountOf, folderPicker, providerOf, refresh, writableAccounts } from './state.js';
 import { formatDateTime, markn } from '../i18n/index.js';
-import { $, ask, back, badge, call, el, icon, iconButton, show, t, tn, toast, typeIcon, uiLanguage } from './ui.js';
+import { $, ask, back, badge, call, confirmSecret, el, icon, iconButton, show, t, tn, toast, typeIcon, uiLanguage } from './ui.js';
 
 let tab = 'dupes';
 let scope = 'all';
@@ -640,6 +640,21 @@ async function renderImport(body) {
 
 /* ---------- export ---------- */
 
+/** Every exported account confirms with its own password (or the PIN, once) → accountId → secret. */
+async function exportSecrets(accountIds) {
+  const secrets = {};
+  let pin = null;
+  for (const { accountId, method } of await call('exportChecks', { accountIds })) {
+    if (method === 'none') continue;
+    if (method === 'pin' && pin) { secrets[accountId] = pin; continue; }
+    const text = method === 'pin' ? t('Zum Exportieren die OmniVault-PIN eingeben:')
+      : t('Zum Exportieren das Passwort eingeben, mit dem „{account}“ entsperrt wurde:', { account: accountOf(accountId).label });
+    secrets[accountId] = await confirmSecret(text, method, (secret) => call('reprompt', { accountId, secret }));
+    if (method === 'pin') pin = secrets[accountId];
+  }
+  return secrets;
+}
+
 function exportSection() {
   const unlocked = S.state.accounts.filter((a) => a.unlocked);
   const accSel = el('select', { 'aria-label': t('Konto für den Export') }, el('option', { value: '' }, t('Alle entsperrten Konten')), unlocked.map((a) => el('option', { value: a.id }, a.label)));
@@ -698,9 +713,11 @@ function exportSection() {
         : t('Alle Einträge aus allen entsperrten Konten unverschlüsselt exportieren? Die Datei enthält sämtliche Passwörter im Klartext – nach Gebrauch löschen.');
     if (!await ask(question, { ok: t('Exportieren'), danger: !isProtected })) return;
     btn.disabled = true;
-    toast(t('Exportiere …'), 120_000);
+    const accountIds = accSel.value ? [accSel.value] : unlocked.map((a) => a.id);
     try {
-      let { fileName, content, count } = await call('exportItems', { accountIds: accSel.value ? [accSel.value] : unlocked.map((a) => a.id), format: isProtected ? 'json' : fmtSel.value });
+      const secrets = await exportSecrets(accountIds);
+      toast(t('Exportiere …'), 120_000);
+      let { fileName, content, count } = await call('exportItems', { accountIds, secrets, format: isProtected ? 'json' : fmtSel.value });
       if (isProtected) {
         toast(t('Verschlüssele …'), 120_000);
         content = await encryptBitwardenJson(content, pw1.value, EXPORT_KDF[kdfSel.value]);

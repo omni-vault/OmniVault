@@ -8,6 +8,7 @@ import { GENERATOR_DEFAULTS, normalizeGenerator } from '../lib/generator.js';
 
 export const DEFAULT_SETTINGS = {
   autoLockMinutes: 15, // 0 = never (still locked when the browser closes)
+  maxSessionHours: 0, // 0 = no limit; otherwise the master password is needed again after this time, whatever happens
   lockOnSystemLock: true, // lock when the OS screen locks (idle API)
   clipboardSeconds: 30, // 0 = do not clear
   actionOpens: 'popup', // 'popup' | 'sidebar': what a click on the toolbar icon opens
@@ -15,11 +16,20 @@ export const DEFAULT_SETTINGS = {
   inlineMenu: false, // OmniVault button in login fields (needs access to websites)
   offerSave: false, // offer to save / update logins after a form is sent (needs access to websites)
   passkeys: false, // answer passkey requests of websites with passkeys from the vault (needs access to websites)
+  blockedSites: [], // hosts where OmniVault neither fills nor offers to save (subdomains included)
   language: 'auto', // 'auto' = browser language, otherwise a code from LANGUAGES
   copyTotpAfterFill: false, // after filling a login with TOTP, copy the current code (cleared like other copies)
   // kind and options of the generator (password, passphrase, PIN, username), see lib/generator.js
   generator: GENERATOR_DEFAULTS,
 };
+
+/** Host names from what the user typed: addresses are reduced to their host, anything else is dropped. */
+function normalizeSites(list) {
+  const hosts = (Array.isArray(list) ? list : []).map((s) => {
+    try { return new URL(/^https?:\/\//i.test(s) ? s : `https://${String(s).trim()}`).hostname.replace(/^www\./, ''); } catch { return ''; }
+  });
+  return [...new Set(hosts.filter(Boolean))].slice(0, 500);
+}
 
 export async function getSettings() {
   const { settings = {} } = await ext.storage.local.get('settings');
@@ -37,6 +47,8 @@ export function setSettings(patch) {
 async function applySettings(patch) {
   const next = { ...(await getSettings()), ...patch };
   next.autoLockMinutes = Math.max(0, Math.min(24 * 60, Math.round(Number(next.autoLockMinutes) || 0)));
+  next.maxSessionHours = Math.max(0, Math.min(168, Math.round(Number(next.maxSessionHours) || 0)));
+  next.blockedSites = normalizeSites(next.blockedSites);
   next.clipboardSeconds = Math.max(0, Math.min(600, Math.round(Number(next.clipboardSeconds) || 0)));
   next.autoSyncMinutes = Math.max(0, Math.min(24 * 60, Math.round(Number(next.autoSyncMinutes) || 0)));
   if (!['popup', 'sidebar'].includes(next.actionOpens)) next.actionOpens = 'popup';

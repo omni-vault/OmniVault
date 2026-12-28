@@ -5,7 +5,7 @@
 import { browserLanguages, language, resolveLanguage, setLanguage, t, tn } from '../i18n/index.js';
 import { ext } from '../lib/browser.js';
 import { generateSecret } from '../lib/generator.js';
-import { matchesUrl } from '../lib/match.js';
+import { downgradesToHttp, isLocalHost, matchesUrl } from '../lib/match.js';
 import { totp } from '../lib/totp.js';
 import { describeProviders, getProvider, registry } from '../providers/registry.js';
 import * as store from './accounts.js';
@@ -22,16 +22,30 @@ import { HIBP_ORIGIN, breachCounts } from '../lib/hibp.js';
 import { deleteItems, importItems, mirrorTargetSet, passkeysWithKeys, runMirrorRule, transferItems, transferLoss, validateRule } from './tools.js';
 import { createPasskeyService } from './passkeys.js';
 import { createLoginFlows } from './login-flow.js';
+import { REAUTH_KEYS, createReauth, makeVerifier } from './reauth.js';
+import { isEmbedPage, issueTicket, mayCall } from './embed-tickets.js';
 
 /** Decrypted items per account – memory only, rebuilt from the session after a worker restart. */
 const cache = new Map(); // accountId -> { items, folders, syncedAt, error, warning }
 
-const cfg = (account) => ({ ...account.config, id: account.id });
+const cfg = (account, extra) => ({ ...account.config, id: account.id, ...extra });
+
+const reauth = createReauth({ lockAll: () => lockAll() });
 
 /** Progress of long syncs (providers that read entry by entry report it): accountId → { done, total }. */
 const syncProgress = new Map();
 for (const p of Object.values(registry)) {
   if ('onProgress' in p) p.onProgress = (id, done, total) => syncProgress.set(id, { done, total });
+  // public keys of the people things are shared with, remembered per account (Passbolt)
+  if ('keyPins' in p) {
+    p.keyPins = {
+      load: async (id) => (await ext.storage.local.get('recipientKeys')).recipientKeys?.[id] ?? {},
+      save: async (id, pins) => {
+        const { recipientKeys = {} } = await ext.storage.local.get('recipientKeys');
+        await ext.storage.local.set({ recipientKeys: { ...recipientKeys, [id]: pins } });
+      },
+    };
+  }
   // providers that renew tokens in the middle of an operation (Passbolt) store the new session at once – only while
   // that sign-in is still the account's session (not after locking)
   if ('onSession' in p) {
@@ -66,18 +80,35 @@ async function ensureSynced(account, force = false) {
 }
 
 /**
+ * Plain http sends sign-in data and the encrypted vault readable and changeable through the network. Refused, except
+ * on this computer or where the user accepted it for exactly this server.
+ */
+function assertServerTransport(config) {
+  let u;
+  try { u = new URL(config.server); } catch { return; }
+  if (u.protocol !== 'http:' || isLocalHost(u.hostname) || config.allowHttp === u.origin) return;
+  throw Object.assign(new Error(t('Die Verbindung zu {server} ist unverschlüsselt (http). OmniVault verbindet sich nur, wenn du das für diesen Server erlaubst.', { server: u.host })), { code: 'insecure_server', data: { origin: u.origin } });
+}
+
+/**
  * One step of a login: the provider's answer, with the session stored and the account synced when it is done.
  * Returns what the popup may see plus `pending` (kept here) and `browser` (a tab to open).
  */
 async function loginStep(id, creds) {
   const account = await store.getAccount(id);
+  assertServerTransport(account.config);
   const provider = getProvider(account.provider);
   const res = await provider.login(cfg(account), creds);
+  // the password itself is not kept; its hash travels with a login that continues in a browser tab
+  const verifier = creds.password ? await makeVerifier(creds.password) : creds.pending?.reauth;
+  if (res.pending) res.pending = { ...res.pending, reauth: verifier };
   await store.patchAccountConfig(id, res.configPatch);
   if (res.status !== 'ok') {
     return { status: res.status, twoFactorProviders: res.twoFactorProviders, hint: res.hint, pending: res.pending, browser: res.browser };
   }
   await store.setSession(id, res.session);
+  await reauth.remember(id, verifier);
+  await startSessionClock();
   const entry = await ensureSynced(await store.getAccount(id), true);
   return { status: 'ok', itemCount: entry?.items.length ?? 0, error: entry?.error };
 }
@@ -99,16 +130,31 @@ async function lock(id, { endServerSession = true } = {}) {
   forgetEmergency(id);
   await loginFlows.clear(id); // a login half done (master key after Duo, tokens after SSO) goes as well
   await store.clearSession(id);
+  await reauth.forget(id);
+  for (const a of await store.listAccounts()) if (await store.getSession(a.id)) return;
+  await clearLeftovers();
+}
+
+/**
+ * Everything secret that is not part of a session, once the last account is locked: passwords typed on websites that
+ * wait for "save this login?", generated passwords, hashes for asking again, and what was copied last.
+ */
+async function clearLeftovers() {
+  const { pendingSaves = {}, clipboardPending } = await ext.storage.session.get(['pendingSaves', 'clipboardPending']);
+  await ext.storage.session.remove(['pendingSaves', 'generated', 'sessionStart', ...REAUTH_KEYS]);
+  for (const tabId of Object.keys(pendingSaves)) ext.tabs.sendMessage(Number(tabId), { type: 'ov-save-close' }).catch(() => {});
+  if (clipboardPending) await clearClipboardNow();
 }
 
 /**
  * Locks every account. With a PIN or the device set up, the open sessions are sealed first (once per method, each
- * with its own key pair) so the PIN or the device can reopen them.
+ * with its own key pair) so the PIN or the device can reopen them. `hard`: only the master passwords open them again.
  */
-async function lockAll() {
+async function lockAll({ hard = false } = {}) {
   // no token renewals from here on: a sealed session must keep a refresh token that was not used up meanwhile
   for (const a of await store.listAccounts()) for (const p of Object.values(registry)) p.forgetSession?.(a.id);
-  const { pinLock, deviceLock } = await ext.storage.local.get(['pinLock', 'deviceLock']);
+  const { pinLock, deviceLock } = hard ? {} : await ext.storage.local.get(['pinLock', 'deviceLock']);
+  if (hard) await ext.storage.session.remove(['pinSealed', 'pinAttempts', 'deviceSealed']);
   if (pinLock || deviceLock) {
     const sessions = {};
     for (const a of await store.listAccounts()) {
@@ -116,6 +162,8 @@ async function lockAll() {
       if (s) sessions[a.id] = s;
     }
     if (Object.keys(sessions).length) {
+      const { sessionStart } = await ext.storage.session.get('sessionStart');
+      sessions[SEALED_EXTRA] = { verifiers: await reauth.exportAll(), sessionStart };
       await ext.storage.session.set({
         ...(pinLock ? { pinSealed: await seal(pinLock, sessions), pinAttempts: 0 } : {}),
         ...(deviceLock ? { deviceSealed: await seal(deviceLock, sessions) } : {}),
@@ -124,7 +172,10 @@ async function lockAll() {
   }
   // sealed sessions must stay valid on the server, so the PIN or the device can reopen them
   for (const a of await store.listAccounts()) await lock(a.id, { endServerSession: !(pinLock || deviceLock) });
+  await clearLeftovers();
 }
+/** Key next to the account ids in the sealed sessions for what belongs to all of them. */
+const SEALED_EXTRA = '\u0000extra';
 
 const PIN_ATTEMPTS = 5;
 async function pinStatus() {
@@ -140,6 +191,14 @@ async function deviceStatus() {
 /** Puts back the sessions opened with the PIN or the device; both seals go, whichever opened them. */
 async function restoreSealed(sessions) {
   await ext.storage.session.remove(['pinSealed', 'pinAttempts', 'deviceSealed']);
+  const { verifiers, sessionStart } = sessions[SEALED_EXTRA] ?? {};
+  const { maxSessionHours } = await getSettings();
+  if (maxSessionHours && sessionStart && Date.now() - sessionStart >= maxSessionHours * 3600_000) {
+    throw new Error(t('Die längste Sitzungsdauer ist erreicht – bitte mit dem Master-Passwort entsperren'));
+  }
+  await reauth.importAll(verifiers);
+  // the PIN continues the session it was sealed in: its longest duration keeps counting
+  await ext.storage.session.set({ sessionStart: sessionStart ?? Date.now() });
   let n = 0;
   for (const a of await store.listAccounts()) {
     if (!sessions[a.id]) continue;
@@ -156,8 +215,15 @@ const AUTOLOCK = 'autolock';
 async function touch() {
   await ext.storage.session.set({ lastActivity: Date.now() });
 }
+async function startSessionClock() {
+  const { sessionStart } = await ext.storage.session.get('sessionStart');
+  if (!sessionStart) await ext.storage.session.set({ sessionStart: Date.now() });
+}
 async function checkAutoLock() {
-  const { autoLockMinutes } = await getSettings();
+  await prunePendingSaves();
+  const { autoLockMinutes, maxSessionHours } = await getSettings();
+  const { sessionStart } = await ext.storage.session.get('sessionStart');
+  if (maxSessionHours && sessionStart && Date.now() - sessionStart >= maxSessionHours * 3600_000) return lockAll({ hard: true });
   if (!autoLockMinutes) return;
   const { lastActivity = Date.now() } = await ext.storage.session.get('lastActivity');
   if (Date.now() - lastActivity >= autoLockMinutes * 60_000) await lockAll();
@@ -221,7 +287,13 @@ async function findItem(accountId, itemId) {
   return { item, account, entry };
 }
 
-/** Run a provider write operation and keep session + cache in sync. */
+/** Like findItem, for showing, copying, filling or editing: entries with re-prompt need the master password first. */
+async function openItem(accountId, itemId) {
+  const found = await findItem(accountId, itemId);
+  await reauth.assertOpen(found.item);
+  return found;
+}
+
 /** Runs a Send call for an unlocked account whose provider has Send; keeps a renewed session. */
 async function sendCall(accountId, fn, { write: writes = false } = {}) {
   const account = await store.getAccount(accountId);
@@ -429,18 +501,33 @@ syncContentScript().catch(() => {});
 ext.permissions?.onAdded?.addListener(() => syncContentScript().catch(() => {}));
 ext.permissions?.onRemoved?.addListener(() => syncContentScript().catch(() => {}));
 
+/** Whether the user switched OmniVault off for this site (its host or a domain above it). */
+function isBlockedSite(settings, url) {
+  const host = hostOf(url ?? '');
+  return !!host && settings.blockedSites.some((s) => host === s || host.endsWith(`.${s}`));
+}
+async function assertSiteAllowed(tabId) {
+  const tab = await ext.tabs.get(tabId).catch(() => null);
+  if (isBlockedSite(await getSettings(), tab?.url)) throw new Error(t('OmniVault ist für diese Website ausgeschaltet (Einstellungen → Auf Webseiten).'));
+}
+
 const PENDING_MAX_AGE = 3 * 60_000;
 const originOf = (url) => { try { return new URL(url).origin; } catch { return null; } };
 /** The frame whose login field the inline list belongs to (the top page if none was recorded). */
 async function inlineFrame(tab) {
   const { inlineFrames = {} } = await ext.storage.session.get('inlineFrames');
-  return inlineFrames[tab?.id] ?? { frameId: 0, origin: originOf(tab?.url) };
+  return inlineFrames[tab?.id] ?? { frameId: 0, origin: originOf(tab?.url), url: tab?.url };
 }
 async function pendingSave(tabId) {
   if (tabId == null) return null;
   const { pendingSaves = {} } = await ext.storage.session.get('pendingSaves');
   const p = pendingSaves[tabId];
   return p && Date.now() - p.at < PENDING_MAX_AGE ? p : null;
+}
+async function prunePendingSaves() {
+  const { pendingSaves = {} } = await ext.storage.session.get('pendingSaves');
+  const keep = Object.fromEntries(Object.entries(pendingSaves).filter(([, p]) => Date.now() - p.at < PENDING_MAX_AGE));
+  if (Object.keys(keep).length < Object.keys(pendingSaves).length) await ext.storage.session.set({ pendingSaves: keep });
 }
 async function clearPendingSave(tabId) {
   const { pendingSaves = {} } = await ext.storage.session.get('pendingSaves');
@@ -462,6 +549,7 @@ const passkeys = createPasskeyService({
   accounts: () => store.listAccounts(),
   provider: (account) => getProvider(account.provider),
   entry: async (account) => ((await store.getSession(account.id)) ? ensureSynced(account) : null),
+  assertOpen: (item) => reauth.assertOpen(item),
   save: async (accountId, item, data) => (await write(accountId, (p, a, s) => p.saveItem(cfg(a), s, item, data))).item,
   toTab: (tabId, message, frameId = 0) => ext.tabs.sendMessage(tabId, message, { frameId }).catch(() => null),
   inspectFrame: inspectFrame,
@@ -490,14 +578,19 @@ async function inspectFrame(tabId, frameId, feature) {
   return res?.result ?? null;
 }
 
+ext.tabs?.onRemoved?.addListener((tabId) => { clearPendingSave(tabId).catch(() => {}); });
+
 const contentHandlers = {
   ...passkeys.contentHandlers,
+  /** A frame the content script created for one of OmniVault's pages asks for its ticket. */
+  ovTicket: ({ page }, sender) => issueTicket(page, sender),
   // the box for the security key in the web vault's tab (Bitwarden second factor, see webauthn-2fa.js)
   'ov-webauthn-2fa': (msg, sender) => loginFlows.webauthnReply(msg, sender),
-  async ovConfig() {
+  async ovConfig(_msg, sender) {
     const s = await getSettings();
+    const off = isBlockedSite(s, sender.url) || isBlockedSite(s, sender.tab?.url);
     return {
-      inline: !!s.inlineMenu, save: !!s.offerSave, passkeys: !!s.passkeys,
+      inline: !!s.inlineMenu && !off, save: !!s.offerSave && !off, passkeys: !!s.passkeys && !off,
       labels: { button: t('OmniVault: passende Logins'), bar: t('OmniVault: Login speichern') },
     };
   },
@@ -507,7 +600,7 @@ const contentHandlers = {
     // the frame the form was sent in (an embedded login form belongs to its own site, not to the page around it)
     const url = sender.url ?? sender.tab.url;
     const host = hostOf(url);
-    if (!s.offerSave || !password || !host || !/^https?:/.test(url)) return { show: false };
+    if (!s.offerSave || !password || !host || !/^https?:/.test(url) || isBlockedSite(s, url) || isBlockedSite(s, sender.tab.url)) return { show: false };
     const { neverSave = [] } = await ext.storage.local.get('neverSave');
     if (neverSave.includes(host)) return { show: false };
     let target = null;
@@ -538,7 +631,7 @@ const contentHandlers = {
   /** The list in a login field is about to open in this frame: remember which frame it belongs to. */
   async ovMenuFrame(_msg, sender) {
     const { inlineFrames = {} } = await ext.storage.session.get('inlineFrames');
-    inlineFrames[sender.tab.id] = { frameId: sender.frameId ?? 0, origin: sender.origin && sender.origin !== 'null' ? sender.origin : new URL(sender.url).origin };
+    inlineFrames[sender.tab.id] = { frameId: sender.frameId ?? 0, origin: sender.origin && sender.origin !== 'null' ? sender.origin : new URL(sender.url).origin, url: sender.url };
     await ext.storage.session.set({ inlineFrames });
   },
   async ovPendingSave(_msg, sender) {
@@ -666,12 +759,13 @@ const handlers = {
   async inlineItems(_msg, sender) {
     const frame = await inlineFrame(sender.tab);
     const url = frame.origin;
+    const page = frame.url ?? url; // match rules may look at the whole address
     const topOrigin = originOf(sender.tab?.url);
     const accounts = await store.listAccounts();
     let unlocked = 0;
     for (const a of accounts) if (await store.getSession(a.id)) unlocked++;
     const { inlineMenu } = await getSettings();
-    const items = !inlineMenu ? [] : (await allItems(url)).filter((i) => i.type === 'login' && i.matches)
+    const items = !inlineMenu ? [] : (await allItems(page)).filter((i) => i.type === 'login' && i.matches)
       .map(({ id, accountId, name, username, accountShort, accountHue, accountLabel }) => ({ id, accountId, name, username, accountShort, accountHue, accountLabel }));
     // passkeys only while the page waits for one (a conditional request: "username webauthn" fields)
     const offer = sender.tab && frame.frameId === 0 ? await passkeys.conditionalOffer(sender.tab.id) : null;
@@ -679,9 +773,10 @@ const handlers = {
     return { host: hostOf(url) ?? '', embeddedIn, items, passkeys: offer?.passkeys ?? [], requestId: offer?.requestId ?? null, locked: accounts.length > 0 && unlocked === 0 };
   },
   async inlineFill({ accountId, itemId }, sender) {
-    const { item } = await findItem(accountId, itemId);
     const frame = await inlineFrame(sender.tab);
-    if (!sender.tab || !matchesUrl(item, frame.origin)) throw new Error(t('Dieser Login gehört nicht zu dieser Seite'));
+    const { item } = await openItem(accountId, itemId);
+    if (!sender.tab || !matchesUrl(item, frame.url ?? frame.origin)) throw new Error(t('Dieser Login gehört nicht zu dieser Seite'));
+    if (downgradesToHttp(item, frame.origin)) throw new Error(t('Diese Seite ist unverschlüsselt (http), der Login ist für https gespeichert. Zum Ausfüllen bitte das OmniVault-Symbol benutzen.'));
     const filled = await fillFrame(sender.tab.id, frame, item);
     await afterFill(sender.tab.id, item, filled, { frameId: frame.frameId });
     ext.tabs.sendMessage(sender.tab.id, { type: 'ov-inline-close' }).catch(() => {});
@@ -765,7 +860,11 @@ const handlers = {
     }
     return { lost: [...lost] };
   },
-  transfer: (args) => transferItems(toolDeps, args),
+  async transfer(args) {
+    // ask before anything is copied; other problems are reported per entry
+    for (const { accountId, itemId } of args.items) await openItem(accountId, itemId).catch((e) => { if (e.code === 'reprompt') throw e; });
+    return transferItems(toolDeps, args);
+  },
   bulkDelete: (args) => deleteItems(toolDeps, args),
 
   importItems: (args) => importItems(toolDeps, args),
@@ -796,6 +895,9 @@ const handlers = {
   },
 
   async updateAccount({ id, label, short, hue, config }) {
+    // another server or user: what was remembered about the old one's key derivation says nothing about it
+    const old = config && (await store.listAccounts()).find((a) => a.id === id);
+    if (old?.config.kdfSeen && ['server', 'email'].some((k) => k in config && config[k] !== old.config[k])) config = { ...config, kdfSeen: null };
     const changed = await store.updateAccount(id, { label, short, hue, config });
     if (changed) await lock(id);
     return { locked: changed };
@@ -806,6 +908,9 @@ const handlers = {
     forgetEmergency(id);
     await store.removeAccount(id);
     await forgetLocalFavorites(id);
+    const { recipientKeys = {} } = await ext.storage.local.get('recipientKeys');
+    delete recipientKeys[id];
+    await ext.storage.local.set({ recipientKeys });
     await passkeys.forgetAccount(id);
     const { mirrorRules = [] } = await ext.storage.local.get('mirrorRules');
     await ext.storage.local.set({ mirrorRules: mirrorRules.filter((r) => r.sourceAccountId !== id && r.targetAccountId !== id) });
@@ -825,7 +930,7 @@ const handlers = {
       res = await loginStep(id, creds);
     } catch (e) {
       // a mistyped master password after the organization's sign-in: keep the sign-in for another try
-      if (cont && e.code === 'bad_password' && creds.pending?.kind === 'token') await loginFlows.settle(id, { status: 'needs_password', pending: creds.pending });
+      if (cont && ['bad_password', 'kdf_lowered'].includes(e.code) && creds.pending?.kind === 'token') await loginFlows.settle(id, { status: 'needs_password', pending: creds.pending });
       throw e;
     }
     if (res.status === 'needs_browser') {
@@ -866,7 +971,7 @@ const handlers = {
   forgetFrameTrust: () => forgetPairs(),
 
   async item({ accountId, itemId }) {
-    const { item, account } = await findItem(accountId, itemId);
+    const { item, account } = await openItem(accountId, itemId);
     return { ...fullItem(item), accountLabel: account.label, accountShort: account.short, accountHue: account.hue };
   },
 
@@ -875,7 +980,7 @@ const handlers = {
    * handed to the open detail view; nothing is kept in the background.
    */
   async versionHistory({ accountId, itemId }) {
-    const { item, account } = await findItem(accountId, itemId);
+    const { item, account } = await openItem(accountId, itemId);
     const provider = getProvider(account.provider);
     if (!provider.versionHistory || !item.versionHistoryOnDemand) return [];
     const session = await store.getSession(accountId);
@@ -891,7 +996,7 @@ const handlers = {
   },
 
   async secret({ accountId, itemId, field }) {
-    const { item, account } = await findItem(accountId, itemId);
+    const { item, account } = await (field === 'username' ? findItem : openItem)(accountId, itemId);
     // TOTP: also for providers that hand out the current code but never the secret (KeePassXC)
     if (field === 'totp') return currentTotp(item, account);
     if (!['password', 'username', 'notes'].includes(field)) throw new Error(t('Unbekanntes Feld'));
@@ -901,22 +1006,23 @@ const handlers = {
   async totp({ uri }) { return totp(uri); },
 
   /** Fills an item into the tab; see fillTab for `force` and `allow` (answers to the questions the result asks). */
-  async fill({ accountId, itemId, tabId, force = false, allow = null }) {
-    const { item } = await findItem(accountId, itemId);
-    const r = await fillTab(tabId, item, { interactive: true, force: !!force, allow });
+  async fill({ accountId, itemId, tabId, force = false, allow = null, allowHttp = null }) {
+    await assertSiteAllowed(tabId);
+    const { item } = await openItem(accountId, itemId);
+    const r = await fillTab(tabId, item, { interactive: true, force: !!force, allow, allowHttp });
     await afterFill(tabId, item, r.filled, { embedded: r.embedded });
     return r;
   },
 
-  async saveItem({ accountId, itemId, data }) {
-    const existing = itemId ? (await findItem(accountId, itemId)).item : null;
-    const res = await write(accountId, (p, a, s) => p.saveItem(cfg(a), s, existing, data));
+  async saveItem({ accountId, itemId, data, acceptKeys }) {
+    const existing = itemId ? (await openItem(accountId, itemId)).item : null;
+    const res = await write(accountId, (p, a, s) => p.saveItem(cfg(a, { acceptKeys }), s, existing, data));
     return res.item ? fullItem(res.item) : null; // null: saved, but the new id is only known after a sync
   },
 
   /** Removes one passkey from a login; the others keep their private keys (which the interface never sees). */
   async removePasskey({ accountId, itemId, credentialId }) {
-    const { item } = await findItem(accountId, itemId);
+    const { item } = await openItem(accountId, itemId);
     const rest = (item.passkeys ?? []).filter((p) => p.credentialId !== credentialId)
       .map((p) => ({ ...p, keyValue: item._passkeyKeys?.[p.credentialId] }));
     const res = await write(accountId, (p, a, s) => p.saveItem(cfg(a), s, item, {
@@ -945,17 +1051,17 @@ const handlers = {
   async shareTargets({ accountId, query }) {
     return (await write(accountId, (p, a, s) => p.shareTargets(cfg(a), s, query))).targets;
   },
-  async share({ accountId, itemId, changes }) {
+  async share({ accountId, itemId, changes, acceptKeys }) {
     const { item } = await findItem(accountId, itemId);
-    await write(accountId, (p, a, s) => p.share(cfg(a), s, item, changes));
+    await write(accountId, (p, a, s) => p.share(cfg(a, { acceptKeys }), s, item, changes));
   },
   async folderPermissions({ accountId, folderId }) {
     return (await write(accountId, (p, a, s) => p.folderPermissions(cfg(a), s, folderId))).permissions;
   },
-  async shareFolder({ accountId, folderId, changes }) {
+  async shareFolder({ accountId, folderId, changes, acceptKeys }) {
     const entry = await ensureSynced(await store.getAccount(accountId));
     const tree = { folderId, folders: entry?.folders ?? [], items: entry?.items ?? [] };
-    const res = await write(accountId, (p, a, s) => p.shareFolder(cfg(a), s, tree, changes));
+    const res = await write(accountId, (p, a, s) => p.shareFolder(cfg(a, { acceptKeys }), s, tree, changes));
     return { skipped: res.skipped ?? 0, failed: res.failed ?? [] };
   },
 
@@ -1088,9 +1194,19 @@ const handlers = {
     }
   },
 
-  /** Unencrypted export of the given unlocked accounts → { fileName, content, count }. */
-  async exportItems({ accountIds, format }) {
+  /** The master password of an account was entered for one of its protected entries (see reauth.js). */
+  async reprompt({ accountId, secret }) { await reauth.grant(accountId, secret); },
+  /** How each account confirms an export: its own password, OmniVault's PIN, or nothing to ask for. */
+  async exportChecks({ accountIds }) {
+    const out = [];
+    for (const id of accountIds) if (await store.getSession(id)) out.push({ accountId: id, method: await reauth.method(id) });
+    return out;
+  },
+
+  /** Unencrypted export of the given unlocked accounts → { fileName, content, count }. `secrets`: accountId → password or PIN. */
+  async exportItems({ accountIds, format, secrets = {} }) {
     const items = [];
+    for (const id of accountIds) if (await store.getSession(id)) await reauth.verify(id, secrets[id]);
     for (const id of accountIds) {
       const account = await store.getAccount(id);
       if (!account || !(await store.getSession(id))) continue;
@@ -1128,7 +1244,7 @@ const handlers = {
   },
 
   async attachment({ accountId, itemId, attachmentId }) {
-    const { item } = await findItem(accountId, itemId);
+    const { item } = await openItem(accountId, itemId);
     const account = await store.getAccount(accountId);
     const session = await store.getSession(accountId);
     const provider = getProvider(account.provider);
@@ -1292,10 +1408,12 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const h = handlers[msg?.type];
   if (!h) return false;
   languageReady
+    // pages that websites can embed get only what belongs to them, and only in a frame OmniVault opened itself
+    .then(async () => { if (isEmbedPage(sender.url) && !await mayCall(msg.type, msg.ticket, sender)) throw new Error(t('Dieses Fenster wurde nicht von OmniVault geöffnet.')); })
     .then(() => (msg.type === 'state' || msg.type === 'settings' ? null : touch()))
     .then(() => h(msg, sender))
     .then((result) => sendResponse({ ok: true, result }))
-    .catch((e) => sendResponse({ ok: false, error: e.message, code: e.code }));
+    .catch((e) => sendResponse({ ok: false, error: e.message, code: e.code, data: e.data }));
   return true; // async response
 });
 
@@ -1327,10 +1445,11 @@ ext.windows?.onRemoved?.addListener(async (id) => {
 
 async function fillBestMatch(tab) {
   if (!tab?.id || !/^https?:/.test(tab.url ?? '')) return;
+  if (isBlockedSite(await getSettings(), tab.url)) { await showNotice(tab.id, t('OmniVault ist für diese Website ausgeschaltet (Einstellungen → Auf Webseiten).')); return; }
   await touch();
   let picked = null; // the login fillBestInTab chose (loaded with its secrets)
-  const r = await fillBestInTab(tab.id, bestMatch, async (ref) => { picked = (await findItem(ref.accountId, ref.itemId)).item; return picked; })
-    .catch((e) => { console.warn('OmniVault: filling failed', e); return null; });
+  const r = await fillBestInTab(tab.id, bestMatch, async (ref) => { picked = (await openItem(ref.accountId, ref.itemId)).item; return picked; })
+    .catch((e) => { if (e.code === 'reprompt') showNotice(tab.id, e.message); console.warn('OmniVault: filling failed', e); return null; });
   if (r) await afterFill(tab.id, picked, r.filled, { embedded: r.embedded });
 }
 

@@ -4,12 +4,12 @@
 // Passkey dialog (iframe on the page while a site asks for a passkey): pick a passkey to sign in, or choose
 // where to save a new one. "Other device or the browser" hands the request to the browser unchanged.
 import { initLanguage, t, translateDom } from '../i18n/index.js';
-import { ext } from '../lib/browser.js';
+import { assertDeliberate, call, handshake, settled } from './guard.js';
 
+const opened = handshake();
 await initLanguage();
 translateDom();
 
-const call = (type, payload = {}) => ext.runtime.sendMessage({ type, ...payload }).then((r) => { if (!r?.ok) throw new Error(r?.error ?? t('Fehler')); return r.result; });
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...children) => {
   const n = Object.assign(document.createElement(tag), props);
@@ -20,16 +20,16 @@ const requestId = new URLSearchParams(location.search).get('request');
 const report = () => parent.postMessage({ ovPasskeyHeight: Math.ceil(document.body.getBoundingClientRect().height) }, '*');
 const fail = (e) => { $('error').textContent = e.message; $('error').hidden = false; report(); };
 let busy = false;
-const act = (fn) => async () => {
+const act = (fn) => async (event) => {
   if (busy) return;
   busy = true;
   $('error').hidden = true;
-  try { await fn(); } catch (e) { fail(e); } finally { busy = false; }
+  try { assertDeliberate(event); await fn(); } catch (e) { fail(e); } finally { busy = false; }
 };
 
 $('cancel').addEventListener('click', act(() => call('passkeyCancel', { requestId })));
 $('other').addEventListener('click', act(() => call('passkeyCancel', { requestId, fallback: true })));
-document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('cancel').click(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && e.isTrusted && !busy) call('passkeyCancel', { requestId }).catch(fail); });
 
 const badge = (a) => {
   const b = el('span', { className: 'badge', textContent: a.accountShort, title: a.accountLabel });
@@ -96,7 +96,7 @@ function renderCreate(info) {
       e.preventDefault();
       const x = info.targets[Number(select.value)];
       save.disabled = true;
-      act(() => call('passkeyChoose', { requestId, choice: { accountId: x.accountId, itemId: x.itemId } }))().finally(() => { save.disabled = false; });
+      act(() => call('passkeyChoose', { requestId, choice: { accountId: x.accountId, itemId: x.itemId } }))(e).finally(() => { save.disabled = false; });
     });
     parts.push(form);
   }
@@ -123,7 +123,13 @@ async function load() {
   return info;
 }
 
+const buttons = document.getElementsByTagName('button'); // live
+await opened;
 const first = await load();
+for (const b of buttons) b.disabled = true;
+await settled();
+for (const b of buttons) b.disabled = false;
+document.querySelector('#content button, #content select, #cancel')?.focus();
 // while accounts are locked, look again: unlocking in the OmniVault window continues here
 if (first?.locked?.length) {
   const timer = setInterval(async () => { const info = await load(); if (!info?.locked.length) clearInterval(timer); }, 1200);

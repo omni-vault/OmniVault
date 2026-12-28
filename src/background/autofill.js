@@ -6,7 +6,7 @@
 import { t } from '../i18n/index.js';
 import { ext } from '../lib/browser.js';
 import { formTargets, loginCandidates, loginFrameOrigins, pairKey } from '../lib/frames.js';
-import { matchesUrl } from '../lib/match.js';
+import { downgradesToHttp, matchesUrl } from '../lib/match.js';
 
 /** Smallest frame (and visible part of it) that counts as shown; Stripe's one-line card frames are about 20 px high. */
 const MIN_W = 40;
@@ -106,7 +106,7 @@ async function frameAgent(job) {
   const isTop = window.top === window;
   const { pw, user } = loginFields();
   const form = job.keys?.length ? formPlan(Object.fromEntries(job.keys.map((k) => [k, '1']))) : [];
-  const out = { origin: location.origin, password: !!pw, username: !!user, form: form.length, iframes: document.querySelectorAll('iframe, frame').length };
+  const out = { origin: location.origin, url: location.href, password: !!pw, username: !!user, form: form.length, iframes: document.querySelectorAll('iframe, frame').length };
   // Firefox can name the frame id of a child frame element: report how this frame shows its children
   const getFrameId = (globalThis.browser ?? globalThis.chrome)?.runtime?.getFrameId;
   if (typeof getFrameId === 'function') {
@@ -243,9 +243,10 @@ async function siteAccess() {
  * (keyboard shortcut, context menu) frames of other sites are only filled once confirmed there.
  * `force`: the user confirmed filling a login that belongs to no frame of the tab (only the top page's origin).
  * `allow`: { top, frames } – the user confirmed these embedded frames on this top page.
- * Returns { filled, top, embedded: [origin], confirm: [origin], hidden: [origin], noAccess }.
+ * `allowHttp`: origin of an unencrypted page the user agreed to fill with a login stored for https.
+ * Returns { filled, top, embedded: [origin], confirm: [origin], hidden: [origin], insecure: origin, noAccess }.
  */
-export async function fillTab(tabId, item, { interactive = true, force = false, allow = null } = {}) {
+export async function fillTab(tabId, item, { interactive = true, force = false, allow = null, allowHttp = null } = {}) {
   const form = item.type === 'card' || item.type === 'identity';
   const values = form ? formValues(item) : null;
   const frames = await probeFrames(tabId, form ? Object.keys(values).filter((k) => values[k]) : undefined);
@@ -260,14 +261,18 @@ export async function fillTab(tabId, item, { interactive = true, force = false, 
     if (interactive && confirm.length) return { filled: 0, top, embedded: [], confirm, hidden: plan.hidden };
     return execute(tabId, plan.targets.filter((c) => !c.needsConfirm), { op: 'form', values }, { top, confirm, hidden: plan.hidden, interactive, unreached: frames.unreached });
   }
-  const plan = { ...loginCandidates(frames, (origin) => matchesUrl(item, origin), { force, trusted }), unreached: frames.unreached };
+  const plan = { ...loginCandidates(frames, (f) => matchesUrl(item, f.url ?? f.origin), { force, trusted }), unreached: frames.unreached };
   const best = plan.candidates[0];
   if (best?.needsConfirm && interactive) return { filled: 0, top, embedded: [], confirm: [best.frame.origin], hidden: plan.hidden };
-  return fillLogin(tabId, plan, item, interactive);
+  return fillLogin(tabId, plan, item, interactive, allowHttp);
 }
 
-function fillLogin(tabId, plan, item, interactive) {
+async function fillLogin(tabId, plan, item, interactive, allowHttp = null) {
   const pick = plan.candidates.find((c) => !c.needsConfirm);
+  if (pick && pick.frame.origin !== allowHttp && downgradesToHttp(item, pick.frame.origin)) {
+    if (!interactive) await showNotice(tabId, t('Diese Seite ist unverschlüsselt (http), der Login ist für https gespeichert. Zum Ausfüllen bitte das OmniVault-Symbol benutzen.'));
+    return { filled: 0, top: plan.top, embedded: [], confirm: [], hidden: plan.hidden, insecure: pick.frame.origin };
+  }
   const confirm = [...new Set(plan.candidates.filter((c) => c.needsConfirm).map((c) => c.frame.origin))];
   return execute(tabId, pick ? [pick] : [], { op: 'login', username: item.username ?? '', password: item.password ?? '' },
     { top: plan.top, confirm, hidden: plan.hidden, interactive, unreached: plan.unreached });
@@ -309,11 +314,11 @@ async function explainInPage(tabId, r) {
 export async function fillBestInTab(tabId, bestFor, reveal) {
   const frames = await probeFrames(tabId);
   const found = new Map();
-  for (const f of frames) if ((f.password || f.username) && !found.has(f.origin)) found.set(f.origin, await bestFor(f.origin));
+  for (const f of frames) if ((f.password || f.username) && !found.has(f.url ?? f.origin)) found.set(f.url ?? f.origin, await bestFor(f.url ?? f.origin));
   const pairs = new Set(await trustedPairs());
-  const plan = { ...loginCandidates(frames, (origin) => !!found.get(origin), { trusted: (k) => pairs.has(k) }), unreached: frames.unreached };
+  const plan = { ...loginCandidates(frames, (f) => !!found.get(f.url ?? f.origin), { trusted: (k) => pairs.has(k) }), unreached: frames.unreached };
   const pick = plan.candidates.find((c) => !c.needsConfirm);
-  return fillLogin(tabId, plan, pick ? await reveal(found.get(pick.frame.origin)) : {}, false);
+  return fillLogin(tabId, plan, pick ? await reveal(found.get(pick.frame.url ?? pick.frame.origin)) : {}, false);
 }
 
 /** Origins of the tab's shown login frames other than the top page (none if the tab cannot be read). */

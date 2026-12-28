@@ -157,7 +157,7 @@ You need [Node.js](https://nodejs.org/) and git.
 ```bash
 git clone https://github.com/omni-vault/OmniVault.git
 cd OmniVault
-npm install
+npm ci
 npm run build        # creates dist/chrome and dist/firefox
 ```
 
@@ -297,8 +297,19 @@ What OmniVault stores and where it sends data is described in detail in the [pri
   OmniVault stops the sign-in before using the password if the server asks for less than 5,000 PBKDF2 iterations (or
   Argon2id below 2 iterations, 16 MiB, 1 lane). That blocks a manipulated server, but it is only a floor: Bitwarden's
   current default is 600,000 iterations, which you can set in the web vault.
+  If a server asks for less than it did before for the same account, OmniVault stops and shows you both values.
 - **Server pinning (Passbolt, Psono).** OmniVault remembers your Passbolt or Psono server's key on first sign-in and
-  refuses to sign in if it changes.
+  refuses to sign in if it changes. The keys of the people you share Passbolt entries with are remembered too: you
+  confirm the fingerprint of a new recipient, and a changed key stops sharing and saving until you confirm it.
+- **Asking again.** Entries marked "master password re-prompt" in Bitwarden ask for it before OmniVault shows, copies,
+  fills or edits them (the entry's account then stays open for a minute). An export asks for the master password of
+  every account in it, or for the PIN if an account has no password of its own.
+- **Unencrypted connections.** A login stored for https is filled on an http page only after you confirm it, and
+  OmniVault connects to a server over http only if you allow it for that server (except on your own computer).
+- **Bitwarden's match rules count.** "Host", "Starts with", "Exact", "Regular expression" and "Never" work as in
+  Bitwarden's own apps. On addresses without a domain (localhost, IP addresses) the port has to match as well.
+- **Optional limits.** Settings → Security can ask for the master passwords again after 4 to 24 hours, whatever you
+  do in between; Settings → On web pages can turn OmniVault off for certain websites.
 - **Command-line tools get secrets via stdin,** never on the command line. One exception is editing entries in
   Proton Pass, whose CLI only accepts new values as arguments; see [native/README.md](native/README.md).
 - **Established cryptography.** OmniVault uses WebCrypto, [OpenPGP.js](https://github.com/openpgpjs/openpgpjs),
@@ -320,7 +331,7 @@ The packages uploaded to the browser stores are built from this repository witho
 (e.g. for an add-on review):
 
 - Node.js 22 (tested with 22.22.0), npm, and esbuild 0.28.2 (pinned in `package.json`) on Linux, macOS or Windows.
-- `npm install`, then `npm run package`. This builds `dist/chrome` and `dist/firefox` and writes
+- `npm ci`, then `npm run package`. This builds `dist/chrome` and `dist/firefox` and writes
   `omnivault-<version>-chrome.zip`, `omnivault-<version>-firefox.zip`, `omnivault-helper-<version>.zip` (the local
   helper) and `omnivault-<version>-source.zip` together with `SHA256SUMS` to `dist/packages/`. The archives are reproducible: the same sources give byte-identical files.
   In an unpacked source archive (no git repository) the same command builds only the browser packages, which can be

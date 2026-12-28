@@ -32,7 +32,7 @@ OmniVault is an independent project and is not affiliated with Bitwarden Inc., P
 ## Building
 
 ```bash
-npm install
+npm ci               # exactly the versions in package-lock.json
 npm run build        # → dist/chrome, dist/firefox
 npm run package      # builds and packs dist/packages/: Chrome, Firefox, local helper and source package (reproducible) + SHA256SUMS
 npm test             # unit tests: crypto test vectors, simulated servers and CLIs, import, tools
@@ -64,6 +64,8 @@ npm run test:openbao      # starts a local OpenBao (dev mode, port 8820) and tes
 npm run test:psono        # sets up a local Psono server (PostgreSQL, port PS_PORT, default 8935) and tests provider,
                           # shared folders (incl. one shared read-only by another user), TOTP and the popup in Chromium
 npm run test:inline       # button in the login field, "Save login?", filling cards
+npm run test:security     # safeguards: list embedded or covered by a page, re-prompt, http pages and servers, export,
+                          # what is left after locking (the pure logic is in test/security.test.js)
 npm run test:frames       # filling in embedded frames (two origins): question per pair of sites, note in the page,
                           # hidden frames, same-origin frames, list in the frame, "Save login?" from a frame, cards
 npm run test:i18n         # languages: browser language, language picker, every view in every language + pseudo-locale
@@ -388,6 +390,21 @@ vendor/              OpenPGP.js, argon2id, Argon2 reference, @noble/ciphers, @no
   sharing, secrets are encrypted with the public keys that the server names for the readers.
 - CLI providers: secrets are passed to the programs via stdin, never on the command line (exception: editing in
   Proton Pass, see native/README.md).
+
+## Safeguards
+
+- **Pages inside web pages** (`inline-menu.html`, `save-bar.html`, `passkey.html`) must be web accessible, so any site can
+  embed them. `src/background/embed-tickets.js` therefore answers them only with a one-time ticket, which the content
+  script fetches for a frame it created itself and which the first document using it owns; each page may only make the
+  calls listed there. `src/inline/guard.js` accepts clicks only while the page has been visible for half a second
+  (IntersectionObserver v2 in Chrome; Firefox only reports size and position).
+- **Asking again** (`src/background/reauth.js`): `openItem` in `src/background/index.js` is the only way to an entry's
+  secrets; it throws `reprompt`, and the popup's `call` asks and repeats. New handlers that hand out secrets must use it.
+- **Matching** is in `src/lib/match.js`. Unknown rules match nothing.
+- **Questions from the background** are errors with a `code` and `data`: `reprompt`, `recipient_keys`, `insecure_server`,
+  `kdf_lowered`. The answer comes back as an argument naming exactly what was confirmed (fingerprint, origin, KDF
+  settings), never as a plain yes.
+- **Explain next to the control:** a setting that affects security says so in a hint below it.
 
 ## License
 

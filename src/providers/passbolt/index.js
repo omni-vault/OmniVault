@@ -481,6 +481,35 @@ class PassboltProvider extends Provider {
     return { base, call: this.#caller(base, k), key, renewed: () => this.#renewed(k, session) };
   }
 
+  /** Fingerprints of the people this account shares with: { load(accountId), save(accountId, pins) }, set by the background. */
+  static keyPins = { load: async () => ({}), save: async () => {} };
+
+  /**
+   * The keys of other people come from the server, which could slip in one of its own. The fingerprint seen first is
+   * remembered; a different one later, or a new reader in a share (`fresh`), is refused with `recipient_keys` until the
+   * user confirmed exactly that fingerprint (config.acceptKeys: userId → fingerprint).
+   */
+  static async #checkRecipients(config, recipients, { fresh = false } = {}) {
+    const pins = await this.keyPins.load(config.id);
+    const changed = [];
+    const added = [];
+    const next = { ...pins };
+    for (const { userId, name, key } of recipients) {
+      const fingerprint = fpr(key);
+      if (pins[userId] === fingerprint) continue;
+      if (config.acceptKeys?.[userId] !== fingerprint) {
+        if (pins[userId]) { changed.push({ userId, name, fingerprint }); continue; }
+        if (fresh) { added.push({ userId, name, fingerprint }); continue; }
+      }
+      next[userId] = fingerprint;
+    }
+    if (changed.length || added.length) {
+      throw Object.assign(new ProviderError(changed.length ? t('Der Schlüssel eines Empfängers hat sich geändert. Es wurde nichts geteilt oder gespeichert.')
+        : t('Der Schlüssel eines neuen Empfängers ist noch nicht bestätigt.'), 'recipient_keys'), { data: { changed, added } });
+    }
+    if (Object.keys(next).some((k) => next[k] !== pins[k])) await this.keyPins.save(config.id, next);
+  }
+
   static async #encryptFor(text, encryptionKeys, signingKeys) {
     return openpgp.encrypt({ message: await openpgp.createMessage({ text }), encryptionKeys, signingKeys });
   }
@@ -489,11 +518,13 @@ class PassboltProvider extends Provider {
    * Everyone who can read a resource (directly or through a group) with their public key: an edited secret has to
    * be encrypted for each of them. The keys come from the server, like in Passbolt's own extension.
    */
-  static async #recipients(ctx, resourceId) {
+  static async #recipients(ctx, config, resourceId) {
     const users = await ctx.call(`/users.json?filter[has-access]=${encodeURIComponent(resourceId)}&contain[gpgkey]=1`);
-    return Promise.all(users.filter((u) => u.gpgkey?.armored_key).map(async (u) => ({
-      userId: u.id, key: await openpgp.readKey({ armoredKey: u.gpgkey.armored_key }),
+    const out = await Promise.all(users.filter((u) => u.gpgkey?.armored_key).map(async (u) => ({
+      userId: u.id, name: u.username ?? u.id, key: await openpgp.readKey({ armoredKey: u.gpgkey.armored_key }),
     })));
+    await this.#checkRecipients(config, out);
+    return out;
   }
 
   /** Refuses to overwrite a resource that changed on the server since the last sync. */
@@ -523,7 +554,7 @@ class PassboltProvider extends Provider {
     if (existing) {
       if (existing.canEdit === false) throw new ProviderError(t('Keine Schreibberechtigung für diesen Eintrag'), 'forbidden');
       await this.#assertUnchanged(ctx, existing);
-      recipients = await this.#recipients(ctx, existing.id);
+      recipients = await this.#recipients(ctx, config, existing.id);
       if (!recipients.some((r) => r.userId === config.userId.trim())) recipients.push({ userId: config.userId.trim(), key: me });
       v5 = existing._v5;
     } else {
@@ -717,12 +748,27 @@ class PassboltProvider extends Provider {
    */
   static async share(config, session, item, changes) {
     const ctx = await this.#ctx(config, session);
-    await this.#shareResource(ctx, item, changes);
+    await this.#shareResource(ctx, config, item, changes);
     return { session: ctx.renewed(), resync: true };
   }
 
-  static async #shareResource(ctx, item, changes) {
+  /** Users who would become readers through these permission changes, with their keys (groups resolved by the server). */
+  static async #newReaders(ctx, itemId, permissions) {
+    const dry = await ctx.call(`/share/simulate/resource/${encodeURIComponent(itemId)}.json`, { method: 'POST', body: { permissions } });
+    const out = [];
+    for (const userId of (dry?.changes?.added ?? []).map((a) => a.User?.id).filter(Boolean)) {
+      const u = await ctx.call(`/users/${encodeURIComponent(userId)}.json`);
+      if (!u?.gpgkey?.armored_key) throw new ProviderError(t('Kein Schlüssel für {user}', { user: u?.username ?? userId }), 'crypto');
+      out.push({ userId, name: u.username ?? userId, key: await openpgp.readKey({ armoredKey: u.gpgkey.armored_key }) });
+    }
+    return out;
+  }
+
+  static async #shareResource(ctx, config, item, changes) {
     const id = encodeURIComponent(item.id);
+    const permissions = this.#permissionChanges(changes);
+    const readers = await this.#newReaders(ctx, item.id, permissions);
+    await this.#checkRecipients(config, readers, { fresh: true });
     if (item._v5 && item._metadataKeyType === 'user_key') {
       const mk = await this.#sharedMetadataKey(ctx);
       if (!mk) throw new ProviderError(t('Zum Teilen braucht der Server einen gemeinsamen Metadaten-Schlüssel'), 'unsupported');
@@ -731,18 +777,10 @@ class PassboltProvider extends Provider {
         metadata_key_id: mk.id, metadata_key_type: 'shared_key',
       } });
     }
-    const permissions = this.#permissionChanges(changes);
-    // the dry run resolves groups to the users who are new readers
-    const dry = await ctx.call(`/share/simulate/resource/${id}.json`, { method: 'POST', body: { permissions } });
-    const added = (dry?.changes?.added ?? []).map((a) => a.User?.id).filter(Boolean);
     const secrets = [];
-    if (added.length) {
+    if (readers.length) {
       const { text } = await decryptText(item.secretArmored, { decryptionKeys: ctx.key });
-      for (const userId of added) {
-        const u = await ctx.call(`/users/${encodeURIComponent(userId)}.json`);
-        if (!u?.gpgkey?.armored_key) throw new ProviderError(t('Kein Schlüssel für {user}', { user: u?.username ?? userId }), 'crypto');
-        secrets.push({ user_id: userId, data: await this.#encryptFor(text, await openpgp.readKey({ armoredKey: u.gpgkey.armored_key }), ctx.key) });
-      }
+      for (const { userId, key } of readers) secrets.push({ user_id: userId, data: await this.#encryptFor(text, key, ctx.key) });
     }
     await ctx.call(`/share/resource/${id}.json`, { method: 'PUT', body: { permissions, secrets } });
   }
@@ -789,14 +827,23 @@ class PassboltProvider extends Provider {
       }
       return out;
     };
-    const own = diff(folder.permissions ?? []);
-    if (own.length) await this.#shareFolderOnly(ctx, folder, own);
-
     const inside = new Set([folderId]);
     for (let grew = true; grew;) {
       grew = false;
       for (const f of folders) if (f.parentId && inside.has(f.parentId) && !inside.has(f.id)) { inside.add(f.id); grew = true; }
     }
+    // before anything changes: the keys of everyone who becomes a reader, taken from the first entry that shows them
+    if ([...wanted.values()].some((type) => type !== null)) {
+      for (const it of items.filter((x) => inside.has(x.folderId) && x.canDelete !== false)) {
+        const c = diff(await ctx.call(`/permissions/resource/${encodeURIComponent(it.id)}.json`)).filter((x) => !x.id);
+        if (!c.length) continue;
+        await this.#checkRecipients(config, await this.#newReaders(ctx, it.id, this.#permissionChanges(c)), { fresh: true });
+        break;
+      }
+    }
+
+    const own = diff(folder.permissions ?? []);
+    if (own.length) await this.#shareFolderOnly(ctx, folder, own);
     let skipped = 0;
     const failed = [];
     for (const f of folders) {
@@ -813,7 +860,7 @@ class PassboltProvider extends Provider {
       if (it.canDelete === false) { skipped++; continue; }
       try {
         const c = diff(await ctx.call(`/permissions/resource/${encodeURIComponent(it.id)}.json`));
-        if (c.length) await this.#shareResource(ctx, it, c);
+        if (c.length) await this.#shareResource(ctx, config, it, c);
       } catch (e) { console.warn('OmniVault: item in folder not shared', it.id, e); failed.push(it.name); }
     }
     return { skipped, failed, session: ctx.renewed(), resync: true };

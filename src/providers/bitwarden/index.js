@@ -11,7 +11,7 @@ import { Provider, ProviderError } from '../provider.js';
 import * as api from './api.js';
 import * as send from './send.js';
 import {
-  decryptBuffer, decryptKey, decryptRsa, decryptSym, decryptSymString, decryptUserKey,
+  checkKdf, decryptBuffer, decryptKey, decryptRsa, decryptSym, decryptSymString, decryptUserKey,
   deriveMasterKey, encryptBuffer, encryptSym, keyBytes, masterPasswordHash, openCose, splitKey,
 } from './crypto.js';
 
@@ -165,6 +165,26 @@ function tokenKdf(tok) {
   return null;
 }
 
+const kdfText = (k) => (k.kdf === 0 ? `PBKDF2, ${k.kdfIterations}` : `Argon2id, ${k.kdfIterations} × ${k.kdfMemory} MiB`);
+const kdfKey = (k) => [k.kdf, k.kdfIterations, k.kdfMemory ?? 0, k.kdfParallelism ?? 0].join(':');
+
+/**
+ * Settings to derive with, checked against the limits and against those this account used last: a server that lowers
+ * them would get a hash of the master password that is easier to guess. `accepted`: kdfKey of the lower settings the
+ * user confirmed. → { kdf, patch } with what to remember.
+ */
+function assertKdf(serverKdf, config, accepted) {
+  const kdf = checkKdf(serverKdf);
+  const seen = config.kdfSeen;
+  const lower = seen && (kdf.kdf < seen.kdf || (kdf.kdf === seen.kdf
+    && (kdf.kdfIterations < seen.kdfIterations || (kdf.kdfMemory ?? 0) < (seen.kdfMemory ?? 0))));
+  if (lower && accepted !== kdfKey(kdf)) {
+    throw Object.assign(new ProviderError(t('Der Server verlangt eine schwächere Schlüsselableitung als bisher. Die Anmeldung wurde abgebrochen, bevor das Passwort verwendet wurde.'), 'kdf_lowered'),
+      { data: { before: kdfText(seen), now: kdfText(kdf), key: kdfKey(kdf) } });
+  }
+  return { kdf, patch: seen && kdfKey(seen) === kdfKey(kdf) ? null : { kdfSeen: kdf } };
+}
+
 const protectedKeyOf = (tok) => tok.key ?? tok.userDecryptionOptions?.masterPasswordUnlock?.masterKeyEncryptedUserKey;
 
 const CIPHER_TYPES = { 1: 'login', 2: 'note', 3: 'card', 4: 'identity', 5: 'ssh' };
@@ -188,6 +208,23 @@ async function encryptObject(src, names, key) {
   const out = {};
   for (const n of names) out[n] = await encOrNull(src[n], key);
   return out;
+}
+
+/** Checksum Bitwarden stores (encrypted) with each address: SHA-256 of the plain address, base64. */
+const uriChecksum = async (uri) => b64(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(uri))));
+
+/**
+ * Addresses → login.uris. A kept address keeps its match rule wherever it moves in the list; a changed one takes over
+ * the rule of the address it replaces.
+ */
+async function encryptUris(uris = [], key, existing = null) {
+  const old = existing?.uris ?? [];
+  const rules = existing?.uriMatch ?? [];
+  return Promise.all((uris ?? []).map(async (u, n) => {
+    const at = old[n] === u ? n : old.indexOf(u);
+    const match = at >= 0 ? rules[at] : n < old.length && !uris.includes(old[n]) ? rules[n] : null;
+    return { uri: await encOrNull(u, key), uriChecksum: u ? await encOrNull(await uriChecksum(u), key) : null, match: match ?? null };
+  }));
 }
 
 /** Passkey records (with their private keys) → login.fido2Credentials; null for none. */
@@ -270,9 +307,8 @@ class BitwardenProvider extends Provider {
     const ep = api.endpoints(config.server);
     const email = config.email.trim();
     const deviceId = config.deviceId || crypto.randomUUID();
-    const configPatch = config.deviceId ? undefined : { deviceId };
-
-    const kdf = await api.prelogin(ep, email);
+    const { kdf, patch } = assertKdf(await api.prelogin(ep, email), config, creds.acceptKdf);
+    const configPatch = config.deviceId && !patch ? undefined : { deviceId, ...patch };
     const masterKey = await deriveMasterKey(creds.password, email, kdf);
 
     if (creds.clientId) {
@@ -362,9 +398,9 @@ class BitwardenProvider extends Provider {
     }
     if (p.kind === 'token') {
       // signed in through the organization; the master password decrypts the vault
-      const kdf = p.kdf ?? await api.prelogin(ep, config.email.trim());
+      const { kdf, patch } = assertKdf(p.kdf ?? await api.prelogin(ep, config.email.trim()), config, creds.acceptKdf);
       const masterKey = await deriveMasterKey(creds.password, p.salt || config.email.trim(), kdf);
-      return { status: 'ok', session: await this.#newSession(p.token, masterKey) };
+      return { status: 'ok', configPatch: patch ?? undefined, session: await this.#newSession(p.token, masterKey) };
     }
     throw new ProviderError(t('Anmeldung abgelaufen – bitte erneut beginnen.'), 'session_expired');
   }
@@ -596,6 +632,8 @@ class BitwardenProvider extends Provider {
       canEdit: c.edit !== false && !blob && !key.cose,
       revisionDate: c.revisionDate,
       uris: [],
+      uriMatch: [], // Bitwarden's match rule per address, see lib/match.js
+      reprompt: Number(c.reprompt) > 0, // ask for the master password before showing or filling it
       fields: [],
       passwordHistory: [],
       // internal: raw cipher and its key for re-encryption on edit (memory only, stripped before reaching the UI)
@@ -609,7 +647,12 @@ class BitwardenProvider extends Provider {
       item.totp = await d(c.login.totp);
       for (const u of c.login.uris ?? []) {
         const uri = await d(u.uri);
-        if (uri) item.uris.push(uri);
+        if (!uri) continue;
+        // the checksum is encrypted next to the address: if both do not belong together, someone swapped values
+        const sum = blob ? null : await d(u.uriChecksum);
+        if (sum && sum !== await uriChecksum(uri)) { console.warn('OmniVault: address without a valid checksum left out', c.id); continue; }
+        item.uris.push(uri);
+        item.uriMatch.push(u.match ?? null);
       }
       if (c.login.fido2Credentials?.length) {
         // what the interface may see; the private keys stay in _passkeyKeys (stripped like all internal fields)
@@ -703,8 +746,7 @@ class BitwardenProvider extends Provider {
         const login = { ...(raw.login ?? {}) };
         login.username = await enc(data.username, key);
         login.totp = await enc(data.totp, key);
-        const oldUris = raw.login?.uris ?? [];
-        login.uris = await Promise.all((data.uris ?? []).map(async (u, n) => ({ uri: await enc(u, key), match: oldUris[n]?.match ?? null })));
+        login.uris = await encryptUris(data.uris, key, existing);
         if (data.passkeys !== undefined) login.fido2Credentials = await encryptPasskeys(data.passkeys, key);
         if ((data.password ?? '') !== (existing.password ?? '')) {
           login.password = await enc(data.password, key);
@@ -724,7 +766,7 @@ class BitwardenProvider extends Provider {
         name: await enc(data.name, key), notes: await enc(data.notes, key),
         login: type === 1 ? {
           username: await enc(data.username, key), password: await enc(data.password, key), totp: await enc(data.totp, key),
-          uris: await Promise.all((data.uris ?? []).map(async (u) => ({ uri: await enc(u, key), match: null }))),
+          uris: await encryptUris(data.uris, key),
           fido2Credentials: await encryptPasskeys(data.passkeys, key),
         } : null,
         secureNote: type === 2 ? { type: 0 } : null,

@@ -383,6 +383,7 @@ export async function fakeBitwarden({
     return { status: 404, body: {} };
   };
   handle.requests = requests;
+  handle.sync = sync;
   handle.flow = flow;
   handle.sync = sync;
   handle.sends = sends;

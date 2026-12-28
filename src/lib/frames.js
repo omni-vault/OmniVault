@@ -33,14 +33,14 @@ function classify(f, top, trusted) {
 
 /**
  * Candidate frames for a login, best first: frames with a password field before username-only ones; then the top
- * frame, frames of the same origin, of the same site, of other sites. `matches(origin)` says whether the item (or
- * any item, for the keyboard shortcut) belongs to an origin. With `force` (the user confirmed filling a login that
+ * frame, frames of the same origin, of the same site, of other sites. `matches(frame)` says whether the item (or
+ * any item, for the keyboard shortcut) belongs to the frame's own address. With `force` (the user confirmed filling a login that
  * belongs to no frame) frames of the top page's own origin qualify as well – never other origins.
  * Returns { candidates: [{ frame, embedded, crossSite, needsConfirm }], hidden: [origin] }.
  */
 export function loginCandidates(frames, matches, { force = false, trusted = () => false } = {}) {
   const top = topOriginOf(frames);
-  const fits = frames.filter((f) => real(f) && (f.password || f.username) && (matches(f.origin) || (force && f.origin === top)));
+  const fits = frames.filter((f) => real(f) && (f.password || f.username) && (matches(f) || (force && f.origin === top)));
   const rank = (f) => (f.password ? 0 : 4) + (f.frameId === 0 ? 0 : f.origin === top ? 1 : sameSite(f.origin, top) ? 2 : 3);
   const candidates = fits.filter((f) => f.shown).sort((a, b) => rank(a) - rank(b) || a.frameId - b.frameId)
     .map((f) => classify(f, top, trusted));

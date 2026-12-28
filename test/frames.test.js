@@ -10,7 +10,7 @@ import { matchesUrl } from '../src/lib/match.js';
 
 const TOP = 'https://shop.example';
 const frame = (frameId, origin, extra = {}) => ({ frameId, origin, password: false, username: false, form: 0, shown: true, ...extra });
-const item = (...uris) => (origin) => matchesUrl({ uris }, origin);
+const item = (...uris) => (f) => matchesUrl({ uris }, f.origin);
 
 test('sameSite compares registrable domains', () => {
   assert.equal(sameSite('https://login.example.co.uk', 'https://www.example.co.uk'), true);

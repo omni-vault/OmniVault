@@ -29,6 +29,7 @@ export async function openSettings() {
   const view = $('#view-settings');
   const autoLock = select('autoLockMinutes', s.autoLockMinutes, [[1, minutes(1)], [5, minutes(5)], [15, minutes(15)], [30, minutes(30)], [60, hours(1)], [240, hours(4)], [0, t('nie (nur beim Beenden des Browsers)')]]);
   const clip = select('clipboardSeconds', s.clipboardSeconds, [[10, seconds(10)], [30, seconds(30)], [60, minutes(1)], [120, minutes(2)], [0, t('nie')]]);
+  const maxSession = select('maxSessionHours', s.maxSessionHours, [[0, t('unbegrenzt')], [4, hours(4)], [8, hours(8)], [12, hours(12)], [24, hours(24)]]);
   const sidebarSupported = !!(ext.sidePanel || ext.sidebarAction);
   const actionOpens = select('actionOpens', s.actionOpens, [['popup', t('Popup')], ['sidebar', t('Seitenleiste')]]);
   actionOpens.disabled = !sidebarSupported;
@@ -41,11 +42,11 @@ export async function openSettings() {
   const save = async () => {
     S.state.settings = await call('setSettings', { patch: {
       autoLockMinutes: Number(autoLock.value), clipboardSeconds: Number(clip.value), lockOnSystemLock: sysLock.checked,
-      actionOpens: actionOpens.value, autoSyncMinutes: Number(autoSync.value), copyTotpAfterFill: totpCopy.checked,
+      actionOpens: actionOpens.value, autoSyncMinutes: Number(autoSync.value), maxSessionHours: Number(maxSession.value), copyTotpAfterFill: totpCopy.checked,
     } });
     toast(t('Einstellungen gespeichert'));
   };
-  for (const c of [autoLock, clip, sysLock, actionOpens, autoSync, totpCopy]) c.addEventListener('change', () => save().catch((e) => toast(e.message)));
+  for (const c of [autoLock, maxSession, clip, sysLock, actionOpens, autoSync, totpCopy]) c.addEventListener('change', () => save().catch((e) => toast(e.message)));
 
   view.replaceChildren(
     el('h2', {}, t('Einstellungen')),
@@ -57,8 +58,11 @@ export async function openSettings() {
       : t('Dieser Browser bietet keine Seitenleiste für Erweiterungen.')),
     el('h3', {}, t('Sicherheit')),
     el('label', {}, t('Automatisch sperren nach Inaktivität'), autoLock),
+    el('label', {}, t('Master-Passwort spätestens verlangen nach'), maxSession),
+    el('p', { className: 'hint' }, t('Solange ein Konto entsperrt ist, kann jeder an diesem Gerät deine Einträge benutzen. Die zweite Grenze gilt auch, während du arbeitest, und auch PIN und Geräteentsperrung öffnen danach nicht mehr.')),
     el('label', { className: 'inline-check' }, sysLock, t('Sperren, wenn der Bildschirm gesperrt wird')),
     el('label', {}, t('Kopierte Werte aus der Zwischenablage entfernen nach'), clip),
+    el('p', { className: 'hint' }, t('Andere Programme können die Zwischenablage lesen, solange der Wert darin steht. Beim Sperren aller Konten entfernt OmniVault ihn sofort.')),
     el('label', { className: 'inline-check' }, totpCopy, t('Nach dem Ausfüllen eines Logins den Einmalcode (TOTP) kopieren')),
     pinSection(),
     deviceSection(),
@@ -67,6 +71,7 @@ export async function openSettings() {
     webCheck('offerSave', s.offerSave, t('Nach dem Anmelden anbieten, neue Logins zu speichern und geänderte Passwörter zu übernehmen')),
     webCheck('passkeys', s.passkeys, t('Passkeys mit OmniVault anlegen und damit anmelden')),
     el('p', { className: 'hint' }, t('Alle drei brauchen Zugriff auf Webseiten; der Browser fragt beim Einschalten. Ausgefüllt wird nur, was zur Seite gehört, und nur auf Klick.')),
+    blockedSites(s.blockedSites),
     frameTrustNote(),
     el('p', { className: 'hint' }, passkeyHint()),
     s.passkeys ? passkeyStatus() : null,
@@ -87,6 +92,20 @@ export async function openSettings() {
     } }, t('Über OmniVault, Lizenzen und Marken'))),
     el('div', { className: 'row actions' }, el('button', { type: 'button', className: 'secondary', onclick: () => back() }, t('Zurück'))));
   show('settings', { restore: openSettings });
+}
+
+/** Sites where OmniVault stays out: one host per line. */
+function blockedSites(list) {
+  const box = el('textarea', { name: 'blockedSites', rows: 2, spellcheck: 'false', placeholder: 'example.org', value: list.join('\n') });
+  box.addEventListener('change', async () => {
+    try {
+      S.state.settings = await call('setSettings', { patch: { blockedSites: box.value.split(/[\s,]+/).filter(Boolean) } });
+      box.value = S.state.settings.blockedSites.join('\n');
+      toast(t('Einstellungen gespeichert'));
+    } catch (e) { toast(e.message); }
+  });
+  return [el('label', {}, t('Auf diesen Websites weder ausfüllen noch speichern (eine je Zeile)'), box),
+    el('p', { className: 'hint' }, t('Gilt auch für Unterdomains. Sinnvoll für Seiten, auf denen andere eigene Inhalte einbinden können.'))];
 }
 
 /** Embedded forms of other sites the user allowed to fill (one confirmation per pair of sites); can be forgotten. */

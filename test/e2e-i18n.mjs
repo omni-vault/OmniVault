@@ -99,6 +99,14 @@ try {
 
   // the pages shown on websites (inline list, "save login?" bar) follow the same language
   const inline = await ctx.newPage();
+  // opened on their own here, so the test plays the content script and hands over the ticket
+  await inline.addInitScript(() => window.addEventListener('message', async (e) => {
+    if (!e.data?.ovReady) return;
+    const page = location.pathname.slice(1);
+    const { id: tabId } = await chrome.tabs.getCurrent();
+    await chrome.storage.session.set({ embedTickets: { test: { page, tabId, at: Date.now() } } });
+    window.postMessage({ ovTicket: 'test' }, '*');
+  }));
   await inline.goto(`chrome-extension://${extId}/inline-menu.html`);
   await inline.waitForSelector('#list .note');
   check(await inline.textContent('#list .note') === 'No saved logins for this site.' && await inline.getAttribute('#list', 'aria-label') === 'Logins for this site', 'inline list in English');

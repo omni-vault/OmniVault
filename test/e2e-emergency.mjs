@@ -112,7 +112,7 @@ try {
   const [acc] = (await msg('state')).accounts;
   const own = await msg('items', { tabUrl: REAL ? 'https://erb.example/' : 'https://bank.example/' });
   check(!own.some((i) => i.name === expected.item), 'grantor items are not among the own items (search, fill, export)');
-  const exported = JSON.stringify(await msg('exportItems', { accountIds: [acc.id], format: 'json' }));
+  const exported = JSON.stringify(await msg('exportItems', { accountIds: [acc.id], format: 'json', secrets: { [acc.id]: user.password } }));
   check(exported.length > 100 && !exported.includes(expected.item), 'not exported');
 
   await popup.click('#view-item button:has-text("Zurück")');

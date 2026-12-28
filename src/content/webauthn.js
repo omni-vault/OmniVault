@@ -16,6 +16,18 @@
   let pageSeen = false; // for the check in the settings: the page script runs in this tab
   const send = (type, payload = {}) => ext.runtime.sendMessage({ type, ...payload }).then((r) => (r?.ok ? r.result : null)).catch(() => null);
 
+  // OmniVault's own page in a frame asks for its ticket (see inline/guard.js): only the frames created here get one
+  const extOrigin = new URL(ext.runtime.getURL('')).origin;
+  const tickets = new Map(); // iframe → page it was opened with
+  window.addEventListener('message', async (e) => {
+    if (e.origin !== extOrigin || e.data?.ovReady !== true) return;
+    for (const [frame, page] of tickets) {
+      if (!e.source || frame.contentWindow !== e.source) continue;
+      const ticket = await send('ovTicket', { page });
+      if (ticket) e.source.postMessage({ ovTicket: ticket }, extOrigin);
+    }
+  });
+
   const pageIds = new Map(); // requestId → id of the call in the page
   const requestIds = new Map(); // id in the page → requestId
 
@@ -35,6 +47,7 @@
       frame.title = 'OmniVault';
       frame.setAttribute('allow', '');
       root.append(style, frame);
+      tickets.set(frame, 'passkey.html');
     }
     (document.body ?? document.documentElement).append(host);
     shownFor = requestId;
@@ -48,9 +61,8 @@
     host.remove();
   }
   // the dialog reports its height (only messages from our iframe count)
-  const extOrigin = new URL(ext.runtime.getURL('')).origin;
   if (isTop) window.addEventListener('message', (e) => {
-    if (!frame || e.origin !== extOrigin || typeof e.data?.ovPasskeyHeight !== 'number') return;
+    if (!frame || e.origin !== extOrigin || e.source !== frame.contentWindow || typeof e.data?.ovPasskeyHeight !== 'number') return;
     frame.style.height = `${Math.max(120, Math.min(e.data.ovPasskeyHeight, window.innerHeight - 24))}px`;
   });
 
