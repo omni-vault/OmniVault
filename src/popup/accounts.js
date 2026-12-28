@@ -4,6 +4,7 @@
 // Account chips, account menu, add/edit form and unlock form.
 import { ACCOUNT_HUES, defaultShort } from '../background/accounts.js';
 import { ext } from '../lib/browser.js';
+import { isLocalHost } from '../lib/match.js';
 import { hostPatterns } from '../providers/hosts.js';
 import { cookieRefreshPossible } from '../providers/passbolt/cookies.js';
 import { openMenu } from './menu.js';
@@ -113,6 +114,11 @@ function renderSwatches(hue) {
   })));
 }
 
+/** An http address of a server that is not on this computer. */
+function plainHttp(v) {
+  try { const u = new URL(v); return u.protocol === 'http:' && !isLocalHost(u.hostname); } catch { return false; }
+}
+
 function updatePreview() {
   const f = $('#form-account');
   const hue = Number(f.hue.value);
@@ -124,6 +130,8 @@ function updatePreview() {
   p.style.setProperty('--acc-h', hue);
   f.hue.style.setProperty('--acc-h', hue);
   for (const s of $('#swatches').children) s.setAttribute('aria-pressed', String(Number(s.style.getPropertyValue('--sw')) === hue));
+  const http = Object.values(readConfig()).some((v) => plainHttp(v));
+  $('#acc-plain').hidden = !http;
   if (formMode.mode === 'edit') {
     const cfg = readConfig();
     $('#acc-warn').hidden = !Object.entries(cfg).some(([k, v]) => (formMode.account.config[k] ?? '') !== v);
@@ -192,8 +200,24 @@ function renderConfigFields(values = {}) {
     const nodes = [fieldNode(f, values[f.name])].flat();
     if (f.showWhen) for (const n of nodes) n.dataset.showWhen = JSON.stringify(f.showWhen);
     return nodes;
-  }));
+  }), values.allowHttp ? httpNote(values.allowHttp) : '');
   applyShowWhen();
+}
+
+/** Reminder, next to the server's address, that the user allowed an unencrypted connection to it. */
+function httpNote(origin) {
+  const p = el('p', { className: 'hint warn', id: 'acc-http' }, t('Unverschlüsselte Verbindung zu {server} erlaubt: Andere im Netzwerk können mitlesen.', { server: origin }), ' ',
+    el('button', {
+      type: 'button', className: 'link', onclick: async () => {
+        try {
+          await call('updateAccount', { id: formMode.account.id, config: { allowHttp: null } });
+          p.remove();
+          await refresh();
+          toast(t('Gespeichert'));
+        } catch (e) { toast(e.message); }
+      },
+    }, t('Erlaubnis zurücknehmen')));
+  return p;
 }
 
 /** Fields that only matter for one choice of another field (e.g. the user name for userpass logins). */
@@ -374,6 +398,25 @@ async function finishLogin(r) {
   await refresh();
 }
 
+/** Logs in; an unencrypted server and lowered KDF settings are put to the user first. */
+async function loginWithQuestions(id, credentials) {
+  try {
+    return await call('login', { id, credentials });
+  } catch (e) {
+    if (e.code === 'insecure_server') {
+      if (!await ask(`${e.message}\n\n${t('Andere im Netzwerk können Anmeldung und Daten mitlesen oder verändern. Diesen Server trotzdem ohne Verschlüsselung verwenden?')}`, { ok: t('Trotzdem verbinden'), danger: true })) throw e;
+      await call('updateAccount', { id, config: { allowHttp: e.data.origin } });
+      return loginWithQuestions(id, credentials);
+    }
+    if (e.code === 'kdf_lowered' && !credentials.acceptKdf) {
+      if (!await ask([t('Der Server verlangt für dieses Konto eine schwächere Schlüsselableitung als bisher.'), t('Bisher: {before}. Jetzt: {now}.', e.data),
+        t('Hast du das selbst im Web-Tresor geändert? Wenn nicht, brich hier ab: Dein Master-Passwort wäre schlechter geschützt.')].join('\n\n'), { ok: t('Ja, selbst geändert'), danger: true })) throw e;
+      return loginWithQuestions(id, { ...credentials, acceptKdf: e.data.key });
+    }
+    throw e;
+  }
+}
+
 async function submitUnlock(ev, extra = {}) {
   ev?.preventDefault();
   const f = $('#form-unlock');
@@ -416,7 +459,7 @@ async function submitUnlock(ev, extra = {}) {
     if (p && btn.disabled) btn.textContent = t('Lade {done} von {total} …', p);
   }).catch(() => {}), 400);
   try {
-    const r = await call('login', { id: unlockAccount.id, credentials });
+    const r = await loginWithQuestions(unlockAccount.id, credentials);
     if (r.status === 'needs_browser') {
       // The tab takes the focus and the toolbar popup closes; the background finishes the step. A popup that
       // stays open (window, sidebar) waits for it here.

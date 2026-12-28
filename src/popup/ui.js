@@ -14,8 +14,37 @@ export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export async function call(type, payload = {}) {
   const res = await ext.runtime.sendMessage({ type, ...payload });
   if (!res) throw new Error(t('Keine Antwort vom Hintergrunddienst'));
-  if (!res.ok) { const e = new Error(res.error); e.code = res.code; throw e; }
-  return res.result;
+  if (res.ok) return res.result;
+  // two answers are questions: put them to the user here, for every view, and repeat the call with the reply
+  if (res.code === 'reprompt') {
+    await confirmSecret(t('„{name}“ verlangt das Master-Passwort:', { name: res.data.name }), res.data.method, (secret) => call('reprompt', { accountId: res.data.accountId, secret }));
+    return call(type, payload);
+  }
+  if (res.code === 'recipient_keys' && !payload.acceptKeys) {
+    const { changed, added } = res.data;
+    const lines = [...changed, ...added].map((k) => `${k.name}\n${k.fingerprint.replace(/(.{4})(?=.)/g, '$1 ')}`).join('\n\n');
+    const question = changed.length
+      ? t('Achtung: Der Server liefert für diese Personen einen anderen Schlüssel als bisher. Nur fortfahren, wenn sie dir den neuen Fingerabdruck bestätigt haben:')
+      : t('Diese Personen bekommen das Geheimnis zum ersten Mal von dir. Ihre Schlüssel kommen vom Server; vergleiche den Fingerabdruck mit ihnen, wenn du sicher sein willst:');
+    if (!await ask(`${question}\n\n${lines}`, { ok: changed.length ? t('Neuen Schlüssel verwenden') : t('Teilen'), danger: changed.length > 0 })) throw cancelled();
+    return call(type, { ...payload, acceptKeys: Object.fromEntries([...changed, ...added].map((k) => [k.userId, k.fingerprint])) });
+  }
+  throw Object.assign(new Error(res.error), { code: res.code, data: res.data });
+}
+
+const cancelled = () => Object.assign(new Error(t('Abgebrochen')), { cancelled: true });
+
+/** Asks for a password (or OmniVault's PIN) until `check(secret)` accepts it; returns it. Throws when cancelled. */
+export async function confirmSecret(text, method, check) {
+  let message = text;
+  for (;;) {
+    const secret = await promptText(message, { type: 'password', trim: false, ...(method === 'pin' ? { inputmode: 'numeric' } : {}) });
+    if (!secret) throw cancelled();
+    try { await check(secret); return secret; } catch (e) {
+      if (e.code !== 'bad_password') throw e;
+      message = `${text}\n\n${e.message}`;
+    }
+  }
 }
 
 /** Tiny hyperscript: el('div', { className, onclick, vars: {'--x': 1} }, ...children) */
@@ -164,7 +193,7 @@ export function ask(text, { ok = t('OK'), danger = false, cancel = t('Abbrechen'
  * Modal text input; resolves to the trimmed text, or null when cancelled or empty. `validate(text)` may return an
  * error message: the dialog then stays open and shows it under the field.
  */
-export function promptText(text, { ok = t('OK'), value = '', placeholder = '', type = 'text', inputmode = null, validate = null } = {}) {
+export function promptText(text, { ok = t('OK'), value = '', placeholder = '', type = 'text', inputmode = null, validate = null, trim = true } = {}) {
   const d = $('#dialog');
   const form = d.querySelector('form');
   const input = $('#dialog-input');
@@ -202,7 +231,9 @@ export function promptText(text, { ok = t('OK'), value = '', placeholder = '', t
       input.removeEventListener('input', typing);
       input.hidden = true;
       error.hidden = true;
-      resolve(d.returnValue === 'ok' ? input.value.trim() || null : null);
+      const v = trim ? input.value.trim() : input.value;
+      input.value = '';
+      resolve(d.returnValue === 'ok' ? v || null : null);
     }, { once: true });
   });
 }

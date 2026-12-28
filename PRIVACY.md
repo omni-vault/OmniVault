@@ -67,7 +67,11 @@ OmniVault uses the extension storage of your browser. Nothing is stored anywhere
   assigns to OmniVault.
 - **Passbolt private key:** the private key you load from your Passbolt recovery kit, in the passphrase-protected
   form it comes in. The passphrase is never stored.
-- **Your settings,** such as the auto-lock time, clipboard clearing time, language, generator options (including the
+- **Bitwarden-compatible accounts:** the key derivation settings your server used last (to notice if they get weaker),
+  and, if you allowed an unencrypted connection, the address you allowed it for.
+- **Passbolt recipients:** the user IDs and key fingerprints of people you share entries with (to notice if a key
+  changes). Removing the account deletes them.
+- **Your settings,** such as the auto-lock time, clipboard clearing time, websites where OmniVault stays off, language, generator options (including the
   email address or domain you enter for generated usernames) and which website features you turned on.
 - **PIN unlock (if you turn it on):** a key pair whose private part is encrypted with a key derived from your PIN
   (Argon2id). The PIN itself is not stored.
@@ -97,13 +101,17 @@ OmniVault uses the extension storage of your browser. Nothing is stored anywhere
   the inactivity time you set, when your computer's screen locks (if enabled) and when the browser closes.
 - For Passbolt accounts with a second factor: the refresh token Passbolt issued for the session (see "Permissions"
   below). It goes when the account locks.
+- For each unlocked account, a salted hash of the password you unlocked it with (PBKDF2, 600,000 iterations), so that
+  OmniVault can ask for it again before an export or a protected entry without contacting the server. It goes when the
+  account locks (with PIN or device unlock it is sealed together with the sessions).
 - If PIN unlock is on: the locked sessions, sealed with the PIN key pair, and the count of wrong PIN attempts.
   Five wrong attempts delete them.
 - If device unlock is on: the locked sessions, sealed with the device key pair; and, while the device window is open,
   its window number and where to continue afterwards.
 - The last ten passwords, passphrases or PINs created with the generator, so you can look them up again (generated
-  usernames are not kept).
-- A login you just submitted on a website, for up to three minutes, while the "Save login?" prompt is offered.
+  usernames are not kept). They are deleted when all accounts are locked.
+- A login you just submitted on a website, for up to three minutes, while the "Save login?" prompt is offered. Closing the
+  tab or locking all accounts deletes it earlier.
 - For each tab, the frame in which you last opened the list of the OmniVault button (frame number and the address of
   its website), so that filling goes into that frame.
 - While a Bitwarden-compatible sign-in waits in a tab (Duo, security key or SSO), for up to ten minutes: the step
@@ -141,7 +149,7 @@ the next sync or lock) only when you open, copy or fill it, or a tool you start 
 ## Clipboard
 
 When you copy a user name, password or code, OmniVault puts it on your system clipboard and clears the clipboard
-again after the time you set (30 seconds by default; you can turn this off). If you turn on "Copy the verification
+again after the time you set (30 seconds by default; you can turn this off), and at once when all accounts are locked. If you turn on "Copy the verification
 code (TOTP) after filling in a login", OmniVault also puts the current one-time code of a login on the clipboard right
 after filling it in, and clears it in the same way. OmniVault never reads your clipboard.
 

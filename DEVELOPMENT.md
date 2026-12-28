@@ -32,7 +32,7 @@ OmniVault is an independent project and is not affiliated with Bitwarden Inc., P
 ## Building
 
 ```bash
-npm install
+npm ci               # exactly the versions in package-lock.json
 npm run build        # → dist/chrome, dist/firefox
 npm run package      # builds and packs dist/packages/: Chrome, Firefox, local helper and source package (reproducible) + SHA256SUMS
 npm test             # unit tests: crypto test vectors, simulated servers and CLIs, import, tools
@@ -64,6 +64,8 @@ npm run test:openbao      # starts a local OpenBao (dev mode, port 8820) and tes
 npm run test:psono        # sets up a local Psono server (PostgreSQL, port PS_PORT, default 8935) and tests provider,
                           # shared folders (incl. one shared read-only by another user), TOTP and the popup in Chromium
 npm run test:inline       # button in the login field, "Save login?", filling cards
+npm run test:security     # safeguards: list embedded or covered by a page, re-prompt, http pages and servers, export,
+                          # what is left after locking (the pure logic is in test/security.test.js)
 npm run test:frames       # filling in embedded frames (two origins): question per pair of sites, note in the page,
                           # hidden frames, same-origin frames, list in the frame, "Save login?" from a frame, cards
 npm run test:i18n         # languages: browser language, language picker, every view in every language + pseudo-locale
@@ -363,6 +365,23 @@ vendor/              OpenPGP.js, argon2id, Argon2 reference, @noble/ciphers, @no
   Bitwarden server and clients, October 2026); a custom field would be lost when editing in the Bitwarden apps,
   and the passkey would then silently return different PRF values – for websites that encrypt data with them,
   that would mean data loss.
+- Bitwarden / Vaultwarden key derivation: the server names the KDF settings (prelogin, or the token response after SSO)
+  and, on password sign-in, receives a hash derived with them. A compromised server could therefore lower them to make
+  guessing the master password cheap. `checkKdf` (`src/providers/bitwarden/crypto.js`) runs inside `deriveMasterKey`,
+  before anything is derived or sent, for every sign-in method:
+
+  | Setting | Lowest | Highest | If the server names none |
+  |---|---|---|---|
+  | PBKDF2-SHA256 iterations | 5,000 | 2,000,000 | 600,000 |
+  | Argon2id iterations | 2 | 10 | 3 |
+  | Argon2id memory (MiB) | 16 | 1,024 | 64 |
+  | Argon2id parallelism | 1 | 16 | 4 |
+
+  Anything outside, not a whole number or of an unknown KDF type ends the sign-in; there is no way to continue anyway.
+  5,000 was Bitwarden's default in its early years, so old accounts still get in. The floor stops an extreme downgrade
+  only: a server can still announce 5,000 for an account set to 600,000, and OmniVault does not notice or warn.
+  OmniVault Desktop is meant to use the same limits; change both together. Psono's scrypt settings have limits of their own
+  (`src/providers/psono/crypto.js`).
 - Self-hosted servers: host permission is only requested when connecting.
 - Passbolt with a second factor: the refresh token lives only in `storage.session`; the optional `cookies` permission
   is used only to read and delete Passbolt's `refresh_token` cookie of the account's server (see above).
@@ -371,6 +390,21 @@ vendor/              OpenPGP.js, argon2id, Argon2 reference, @noble/ciphers, @no
   sharing, secrets are encrypted with the public keys that the server names for the readers.
 - CLI providers: secrets are passed to the programs via stdin, never on the command line (exception: editing in
   Proton Pass, see native/README.md).
+
+## Safeguards
+
+- **Pages inside web pages** (`inline-menu.html`, `save-bar.html`, `passkey.html`) must be web accessible, so any site can
+  embed them. `src/background/embed-tickets.js` therefore answers them only with a one-time ticket, which the content
+  script fetches for a frame it created itself and which the first document using it owns; each page may only make the
+  calls listed there. `src/inline/guard.js` accepts clicks only while the page has been visible for half a second
+  (IntersectionObserver v2 in Chrome; Firefox only reports size and position).
+- **Asking again** (`src/background/reauth.js`): `openItem` in `src/background/index.js` is the only way to an entry's
+  secrets; it throws `reprompt`, and the popup's `call` asks and repeats. New handlers that hand out secrets must use it.
+- **Matching** is in `src/lib/match.js`. Unknown rules match nothing.
+- **Questions from the background** are errors with a `code` and `data`: `reprompt`, `recipient_keys`, `insecure_server`,
+  `kdf_lowered`. The answer comes back as an argument naming exactly what was confirmed (fingerprint, origin, KDF
+  settings), never as a plain yes.
+- **Explain next to the control:** a setting that affects security says so in a hint below it.
 
 ## License
 

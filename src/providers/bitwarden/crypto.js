@@ -16,6 +16,34 @@ const subtle = globalThis.crypto.subtle;
 
 export const KDF = { PBKDF2: 0, ARGON2ID: 1 };
 
+/**
+ * KDF settings accepted from a server: [lowest, highest, value if the server names none]. The server names them before
+ * sign-in and gets a hash derived with them, so without a floor a compromised server could ask for one round and guess
+ * the master password almost for free. The floor still admits accounts that never raised their settings: it stops a
+ * downgrade, it is not a recommendation. The ceiling keeps a server from asking for hours or gigabytes.
+ */
+export const KDF_LIMITS = {
+  [KDF.PBKDF2]: { kdfIterations: [5000, 2_000_000, 600_000] },
+  [KDF.ARGON2ID]: { kdfIterations: [2, 10, 3], kdfMemory: [16, 1024, 64], kdfParallelism: [1, 16, 4] }, // memory in MiB
+};
+
+/** The settings to derive with, missing ones filled in; throws if one is no whole number or outside KDF_LIMITS. */
+export function checkKdf(kdf) {
+  const limits = Object.hasOwn(KDF_LIMITS, kdf?.kdf) ? KDF_LIMITS[kdf.kdf] : null;
+  if (!limits) throw new ProviderError(t('Unbekannter KDF-Typ {kdf}', { kdf: kdf?.kdf }), 'unsupported');
+  const out = { kdf: Number(kdf.kdf) };
+  for (const [name, [lowest, highest, fallback]] of Object.entries(limits)) {
+    const value = kdf[name] ?? fallback;
+    if (!Number.isInteger(value) || value < lowest) {
+      throw new ProviderError(t('Der Server verlangt eine Schlüsselableitung, die dein Master-Passwort zu schwach schützt. Die Anmeldung wurde abgebrochen, bevor das Passwort verwendet wurde. Ist das Konto sehr alt, erhöhe zuerst im Web-Tresor die KDF-Einstellungen.'), 'weak_kdf');
+    }
+    if (value > highest) {
+      throw new ProviderError(t('Der Server verlangt eine Schlüsselableitung oberhalb der üblichen Grenzen. Die Anmeldung wurde abgebrochen, bevor das Passwort verwendet wurde.'), 'unsupported');
+    }
+    out[name] = value;
+  }
+  return out;
+}
 
 export async function pbkdf2(password, salt, iterations, bytes = 32) {
   const key = await subtle.importKey('raw', password, 'PBKDF2', false, ['deriveBits']);
@@ -44,28 +72,27 @@ export async function hkdfExpand(prk, info, length) {
 
 /**
  * Master key from password + email using the account's KDF settings
- * (as returned by the prelogin endpoint).
+ * (as returned by the prelogin endpoint or in a token response). Settings outside KDF_LIMITS are refused before
+ * anything is derived.
  */
-export async function deriveMasterKey(password, email, kdf) {
+export async function deriveMasterKey(password, email, serverKdf) {
+  const kdf = checkKdf(serverKdf);
   const pw = utf8(password);
   const normalizedEmail = email.trim().toLowerCase();
   if (kdf.kdf === KDF.PBKDF2) {
     return pbkdf2(pw, utf8(normalizedEmail), kdf.kdfIterations);
   }
-  if (kdf.kdf === KDF.ARGON2ID) {
-    const salt = new Uint8Array(await subtle.digest('SHA-256', utf8(normalizedEmail)));
-    // In a worker that ends afterwards (or, as a fallback, a fresh WebAssembly instance): its memory (up to 1 GiB with
-    // Bitwarden's highest setting) cannot shrink and would otherwise stay allocated in the background.
-    return argon2('argon2id', {
-      password: pw,
-      salt,
-      passes: kdf.kdfIterations,
-      memorySize: kdf.kdfMemory * 1024, // MiB → KiB
-      parallelism: kdf.kdfParallelism,
-      tagLength: 32,
-    }, loadArgon2id);
-  }
-  throw new ProviderError(t('Unbekannter KDF-Typ {kdf}', { kdf: kdf.kdf }), 'unsupported');
+  const salt = new Uint8Array(await subtle.digest('SHA-256', utf8(normalizedEmail)));
+  // In a worker that ends afterwards (or, as a fallback, a fresh WebAssembly instance): its memory (up to 1 GiB with
+  // Bitwarden's highest setting) cannot shrink and would otherwise stay allocated in the background.
+  return argon2('argon2id', {
+    password: pw,
+    salt,
+    passes: kdf.kdfIterations,
+    memorySize: kdf.kdfMemory * 1024, // MiB → KiB
+    parallelism: kdf.kdfParallelism,
+    tagLength: 32,
+  }, loadArgon2id);
 }
 
 /** Server-side authentication hash: PBKDF2(masterKey, salt=password, 1). */
@@ -227,7 +254,10 @@ export function parseEncString(s) {
   }
 }
 
-/** Decrypt a symmetric EncString (AES-256-CBC, optionally HMAC-SHA256 authenticated). */
+/**
+ * Decrypt a symmetric EncString (AES-256-CBC with HMAC-SHA256). Values without a MAC are accepted only under a key
+ * without a MAC part (32 bytes, very old accounts); otherwise a server could change values unnoticed.
+ */
 export async function decryptSym(encString, key) {
   const e = typeof encString === 'string' ? parseEncString(encString) : encString;
   if (e.type === 7) return (await openCose(e.cose, key)).bytes;
@@ -238,6 +268,9 @@ export async function decryptSym(encString, key) {
     if (!equalBytes(mac, e.mac)) throw new ProviderError(t('MAC-Prüfung fehlgeschlagen'), 'crypto');
   } else if (e.type !== 0) {
     throw new ProviderError(t('Kein symmetrischer EncString (Typ {type})', { type: e.type }), 'crypto');
+  } else if (key.mac) {
+    // type 0 carries no MAC: under a key that has one it can only come from someone who left it out on purpose
+    throw new ProviderError(t('Der Wert ist nicht gegen Veränderung geschützt'), 'crypto');
   }
   const k = await subtle.importKey('raw', key.enc, 'AES-CBC', false, ['decrypt']);
   return new Uint8Array(await subtle.decrypt({ name: 'AES-CBC', iv: e.iv }, k, e.ct));

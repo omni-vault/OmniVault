@@ -52,7 +52,7 @@ const waAccept = (token) => {
     return true;
   } catch (e) { console.log(`  (server refuses the assertion: ${e.message})`); return false; }
 };
-const waServer = await listen(await fakeBitwarden({ kdf: { kdf: 0, kdfIterations: 1000 }, twoFactor: true, webauthn: { request: waRequest, accept: waAccept } }), 8831);
+const waServer = await listen(await fakeBitwarden({ kdf: { kdf: 0, kdfIterations: 5000 }, twoFactor: true, webauthn: { request: waRequest, accept: waAccept } }), 8831);
 
 // copy of dist/firefox with localhost pre-granted and native messaging (no permission prompts in automation)
 const ext = await mkdtemp(join(tmpdir(), 'omnivault-ff-'));

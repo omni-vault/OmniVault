@@ -436,7 +436,17 @@ test('share a folder: folder permissions, owned subfolders and entries follow, n
 
   fake.log.length = 0;
   const tree = { folderId: 'f1', folders: synced.folders, items: synced.items };
-  const res = await PassboltProvider.shareFolder(config, session, tree, [{ aro: 'User', aroId: ADMIN_ID, type: 7 }]);
+  // a new reader's key is confirmed first, before anything changed on the server
+  const grant = [{ aro: 'User', aroId: ADMIN_ID, type: 7 }];
+  const unconfirmed = await PassboltProvider.shareFolder(config, session, tree, grant).catch((e) => e);
+  assert.equal(unconfirmed.code, 'recipient_keys');
+  assert.deepEqual(unconfirmed.data.changed, []);
+  const [admin] = unconfirmed.data.added;
+  assert.deepEqual([admin.userId, admin.fingerprint], [ADMIN_ID, KEYS.userEcc.fingerprint]);
+  assert.ok(!fake.log.some((l) => l.startsWith('PUT ')), 'nothing was shared');
+  await assert.rejects(PassboltProvider.shareFolder({ ...config, acceptKeys: { [ADMIN_ID]: 'other' } }, session, tree, grant), { code: 'recipient_keys' });
+  fake.log.length = 0;
+  const res = await PassboltProvider.shareFolder({ ...config, acceptKeys: { [ADMIN_ID]: admin.fingerprint } }, session, tree, grant);
   assert.equal(res.skipped, 1, 'the read-only subfolder is left alone');
   assert.deepEqual(res.failed, []);
   assert.ok(fake.log.includes('PUT /share/folder/f1.json') && fake.log.includes('PUT /share/folder/f2.json'));
@@ -461,4 +471,24 @@ test('share a folder: folder permissions, owned subfolders and entries follow, n
     assert.ok(!list.some((p) => p.aro_foreign_key === ADMIN_ID));
   }
   await assert.rejects(PassboltProvider.shareFolder(config, session, tree, [{ id: 'perm-unknown', delete: true }]), /inzwischen geändert/);
+});
+
+test('recipient keys: remembered on first use, a changed one stops saving until it is confirmed', async () => {
+  const pins = {};
+  const before = PassboltProvider.keyPins;
+  PassboltProvider.keyPins = { load: async (id) => pins[id] ?? {}, save: async (id, p) => { pins[id] = p; } };
+  try {
+    const { config, session } = await unlocked();
+    const { items } = await PassboltProvider.sync(config, session);
+    const shared = items.find((i) => i.id === 'r1');
+    const data = { type: 'login', name: 'Intranet', username: 'x', password: 'new', uris: [], notes: '' };
+    await PassboltProvider.saveItem(config, session, shared, data);
+    assert.equal(pins[config.id][ADMIN_ID], KEYS.userEcc.fingerprint, 'people who can already read it are remembered silently');
+    pins[config.id][ADMIN_ID] = 'f'.repeat(40);
+    const e = await PassboltProvider.saveItem(config, session, shared, data).catch((x) => x);
+    assert.equal(e.code, 'recipient_keys');
+    assert.equal(e.data.changed[0].fingerprint, KEYS.userEcc.fingerprint);
+    await PassboltProvider.saveItem({ ...config, acceptKeys: { [ADMIN_ID]: KEYS.userEcc.fingerprint } }, session, shared, data);
+    assert.equal(pins[config.id][ADMIN_ID], KEYS.userEcc.fingerprint);
+  } finally { PassboltProvider.keyPins = before; }
 });

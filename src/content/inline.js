@@ -15,6 +15,18 @@
   const ext = globalThis.browser ?? globalThis.chrome;
   const send = (type, payload = {}) => ext.runtime.sendMessage({ type, ...payload }).then((r) => (r?.ok ? r.result : null)).catch(() => null);
 
+  // OmniVault's own page in a frame asks for its ticket (see inline/guard.js): only the frames created here get one
+  const extOrigin = new URL(ext.runtime.getURL('')).origin;
+  const tickets = new Map(); // iframe → page it was opened with
+  window.addEventListener('message', async (e) => {
+    if (e.origin !== extOrigin || e.data?.ovReady !== true) return;
+    for (const [frame, page] of tickets) {
+      if (!e.source || frame.contentWindow !== e.source) continue;
+      const ticket = await send('ovTicket', { page });
+      if (ticket) e.source.postMessage({ ovTicket: ticket }, extOrigin);
+    }
+  });
+
   const visible = (el) => {
     const r = el.getBoundingClientRect();
     const s = getComputedStyle(el);
@@ -47,6 +59,7 @@
   bar.className = 'bar';
   bar.title = 'OmniVault';
   root.append(style, button, menu, bar);
+  tickets.set(menu, 'inline-menu.html').set(bar, 'save-bar.html');
   let config = { inline: false, save: false, passkeys: false };
   // fields where the site offers passkeys in the browser's suggestions (autocomplete="username webauthn")
   const isPasskeyField = (el) => el instanceof HTMLInputElement && /\bwebauthn\b/i.test(el.getAttribute('autocomplete') ?? '');

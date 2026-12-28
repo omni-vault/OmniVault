@@ -12,6 +12,30 @@
 - **`install.py` knows OmniVault's Chrome Web Store ID:** `python3 install.py` is enough for the store version;
   `--chrome-id` is only needed for a build you loaded unpacked (and is added to the store ID, not instead of it).
 
+### Security
+- **Entries with "master password re-prompt" ask for it** before OmniVault shows, copies, fills or edits them.
+- **Bitwarden's match rules are honoured** ("Host", "Starts with", "Exact", "Regular expression", "Never"); addresses
+  without a domain also compare the port, and an address whose stored checksum does not fit is left out.
+- **Values in Bitwarden accounts must be authenticated.** Only very old accounts whose key has no authentication part
+  can still hold values without it.
+- **The list in login fields, the save prompt and the passkey dialog** only work in frames OmniVault opened itself, and
+  only react to clicks while they are really visible.
+- **Unencrypted connections:** filling an https login on an http page asks first, and so does connecting to a server
+  over http; the address field explains why.
+- **Export asks for the master password** of every exported account (or the PIN).
+- **Locking clears more:** clipboard, typed logins waiting for "Save login?" and generated passwords go with the last
+  account. New setting: ask for the master passwords at the latest after 4 to 24 hours.
+- **Weaker key derivation than before** (Bitwarden) and **changed keys of Passbolt recipients** stop the action until you
+  confirm them; the fingerprint of a new recipient is shown before sharing.
+- **Websites can be excluded** (Settings → On web pages), and a login without an address offers to store the current one.
+- Stricter content security policy for all pages of the extension.
+- Settings explain what they mean for your security right where you change them.
+- **Bitwarden / Vaultwarden: lower limit for the key derivation.** The server tells OmniVault how much work goes into
+  hashing the master password. OmniVault used to accept any value, so a compromised server could have asked for a
+  single round and then guessed the password far more easily. Sign-in now stops before the password is used if the
+  server asks for less than 5,000 PBKDF2 iterations, or for Argon2id less than 2 iterations, 16 MiB or 1 lane; values
+  above Bitwarden's usual range are refused too. If your account is affected, raise its KDF settings in the web vault.
+
 ## 0.5.6 – 2026-11-23
 
 ### New

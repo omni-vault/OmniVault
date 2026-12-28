@@ -161,7 +161,8 @@ export class Tab {
 
   /** Element center in viewport coordinates; `textMatch` picks the first element whose text contains it. */
   async center(selector, textMatch) {
-    await this.wait((s, t) => [...document.querySelectorAll(s)].some((e) => (!t || e.textContent.includes(t)) && e.offsetWidth),
+    // buttons in OmniVault's embedded pages are disabled for the first moment, see src/inline/guard.js
+    await this.wait((s, t) => { const e = [...document.querySelectorAll(s)].find((x) => (!t || x.textContent.includes(t)) && x.offsetWidth); return !!e && !e.disabled; },
       { what: `${selector}${textMatch ? ` "${textMatch}"` : ''}` }, selector, textMatch ?? null);
     return this.$eval((s, t) => {
       const e = [...document.querySelectorAll(s)].find((x) => (!t || x.textContent.includes(t)) && x.offsetWidth);

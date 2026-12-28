@@ -139,6 +139,7 @@ export function extensionResults(kind, requested = {}, { rk = false } = {}) {
  * deps.provider(account)           → provider class
  * deps.entry(account)              → synced { items } of an unlocked account, null when locked
  * deps.save(accountId, item, data) → saves (item null = new); returns the saved item
+ * deps.assertOpen(item)            → throws when the entry wants the master password first
  * deps.toTab(tabId, message, frameId = 0) → sends to the bridge in a frame of the tab; resolves to its answer (null on failure)
  * deps.inspectFrame(tabId, frameId, feature) → what the frame's isolated world reports (see checkFrame), null if unknown
  */
@@ -217,7 +218,7 @@ export function createPasskeyService(deps) {
         if (matchingPasskeys(items, r.rpId, (r.options.excludeCredentials ?? []).map((c) => c.id)).length && r.options.excludeCredentials?.length) out.excluded = true;
         if (caps.write && !entry.readOnly) {
           out.targets.push({ account, item: null });
-          for (const item of items) if (item.canEdit !== false && matchesUrl(item, r.origin)) out.targets.push({ account, item });
+          for (const item of items) if (item.canEdit !== false && matchesUrl(item, r.url ?? r.origin)) out.targets.push({ account, item });
         }
       }
     }
@@ -243,7 +244,7 @@ export function createPasskeyService(deps) {
     if (kind === 'get' && mediation === 'silent') return { action: 'fallback' };
     const r = {
       id: globalThis.crypto.randomUUID(), tabId: sender.tab.id, frameId, at: Date.now(), kind, options, rpId: check.rpId,
-      origin: check.origin, crossOrigin: frame.crossOrigin, topOrigin: frame.crossOrigin ? frame.topOrigin : null,
+      origin: check.origin, url: sender.url ?? sender.tab?.url, crossOrigin: frame.crossOrigin, topOrigin: frame.crossOrigin ? frame.topOrigin : null,
       conditional: kind === 'get' && mediation === 'conditional',
     };
     const s = await survey(r);
@@ -310,6 +311,7 @@ export function createPasskeyService(deps) {
       discoverable, clientData, userVerified: true,
     });
     const item = target.item;
+    if (item) await deps.assertOpen?.(item);
     if (item) {
       // Bitwarden keeps one passkey per login: a new one replaces the old
       await deps.save(accountId, item, {
@@ -333,6 +335,7 @@ export function createPasskeyService(deps) {
     const s = await survey(r);
     const c = s.candidates.find((x) => x.account.id === accountId && x.item.id === itemId && x.passkey.credentialId === credentialId);
     if (!c) throw new Error(t('Dieser Passkey ist nicht mehr verfügbar.'));
+    await deps.assertOpen?.(c.item);
     const keyValue = c.item._passkeyKeys?.[credentialId];
     if (!keyValue) throw new Error(t('Der Schlüssel dieses Passkeys ist nicht verfügbar.'));
     // like Bitwarden: a counter that never left 0 stays 0 (synced passkeys); otherwise it counts up and is saved

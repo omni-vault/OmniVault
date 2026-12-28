@@ -42,11 +42,12 @@ const redirect = (location) => ({ status: 302, headers: { Location: location }, 
  * - sendAzure: file Sends go to a (simulated) Azure Blob URL like on bitwarden.com; sendPremium: false refuses file Sends
  */
 export async function fakeBitwarden({
-  kdf, twoFactor = false, loginUri = 'https://github.com/login', extraItems = 0, collections = false, collectionsV2 = true,
+  // accountKdf: what the account really uses, if the server announces something else in `kdf` (a manipulated server)
+  kdf, accountKdf = kdf, twoFactor = false, loginUri = 'https://github.com/login', extraItems = 0, collections = false, collectionsV2 = true,
   origin = 'https://vault.example.org', duo = null, duoOrigin = 'https://api-1234abcd.duosecurity.com', duoCodeParam = 'code',
   sso = null, ssoTwoFactor = false, masterPassword = true, sendAzure = false, sendPremium = true, webauthn = null,
 }) {
-  const mk = await deriveMasterKey(PASSWORD, EMAIL, kdf);
+  const mk = await deriveMasterKey(PASSWORD, EMAIL, accountKdf);
   const hash = await masterPasswordHash(mk, PASSWORD);
   const userKeyBytes = crypto.getRandomValues(new Uint8Array(64));
   const userKey = splitKey(userKeyBytes);
@@ -382,6 +383,7 @@ export async function fakeBitwarden({
     return { status: 404, body: {} };
   };
   handle.requests = requests;
+  handle.sync = sync;
   handle.flow = flow;
   handle.sync = sync;
   handle.sends = sends;

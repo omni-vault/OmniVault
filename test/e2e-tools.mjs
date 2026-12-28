@@ -244,7 +244,12 @@ try {
   await popup.selectOption('#view-tools select[aria-label=Exportformat]', 'json');
   const [download] = await Promise.all([
     popup.waitForEvent('download'),
-    (async () => { await popup.click('#view-tools button:has-text("Exportieren …")'); await popup.click('#dialog-ok'); })(),
+    (async () => { await popup.click('#view-tools button:has-text("Exportieren …")'); await popup.click('#dialog-ok');
+      // every account confirms with its own master password
+      await popup.waitForSelector('#dialog-input:not([hidden])');
+      await popup.fill('#dialog-input', A.password);
+      await popup.click('#dialog-ok');
+    })(),
   ]);
   const exported = JSON.parse(await (await import('node:fs/promises')).readFile(await download.path(), 'utf8'));
   const { parseImport } = await import('../src/lib/import.js');
