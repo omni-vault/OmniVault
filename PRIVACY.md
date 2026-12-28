@@ -34,6 +34,7 @@ OmniVault only talks to the following destinations. All of them are chosen by yo
 | The **OmniVault local helper** on your computer (Native Messaging host `org.omnivault.host`) | Only if you install it and add a pass, gopass, 1Password, LastPass, Dashlane or Proton Pass account | Requests to list, read, create, change or delete entries. The helper passes them to the official command-line tool of that password manager (`pass`, `gopass`, `op`, `lpass`, `dcli`, `pass-cli`), which you installed and signed in to yourself. Those tools talk to their own services under their own privacy policies. The helper itself makes no network connections and writes no logs |
 | **Have I Been Pwned** (`api.pwnedpasswords.com`) | Only when you check passwords against data breaches (Tools → Check) and have allowed access to this address | For each password, the first 5 characters of its SHA-1 hash (k-anonymity); the answer, padded with fake entries, is compared in your browser. No passwords, usernames or websites |
 | **KeePassXC** on your computer (through `keepassxc-proxy`, registered as `org.omnivault.keepassxc`) | Only if you add a KeePassXC account | Requests in KeePassXC's browser-integration protocol, end-to-end encrypted between OmniVault and KeePassXC. KeePassXC asks you to approve the connection |
+| The **OmniVault desktop app** on your computer (Native Messaging host `org.omnivault.desktop`) | Only if you connect the two (Settings → Desktop app), then when you open the settings or use the buttons there | The name of the browser when you connect, then the question whether the app is locked and the requests to lock it or to show its window. No entries or passwords. Except for the request to show the window, this is end-to-end encrypted between OmniVault and the app |
 
 **Bitwarden Send.** When you create or edit a Send (Tools → Send), OmniVault encrypts its name, text, notes, file
 name and file in the browser with a new key of its own and sends only the encrypted form to your Bitwarden-compatible
@@ -65,6 +66,8 @@ OmniVault uses the extension storage of your browser. Nothing is stored anywhere
   address or user ID, the random device identifier for Bitwarden-compatible and Psono servers, the fingerprint of your
   Passbolt server's key and the signing key of your Psono server (to detect if they change), and the connection ID and public identification key that KeePassXC
   assigns to OmniVault.
+- **Desktop app:** if you connected it, the connection ID and the shared key, in a form that scripts can use but not
+  read. *Disconnect* in the settings deletes both.
 - **Passbolt private key:** the private key you load from your Passbolt recovery kit, in the passphrase-protected
   form it comes in. The passphrase is never stored.
 - **Bitwarden-compatible accounts:** the key derivation settings your server used last (to notice if they get weaker),

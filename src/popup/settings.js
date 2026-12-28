@@ -66,15 +66,17 @@ export async function openSettings() {
     el('label', { className: 'inline-check' }, totpCopy, t('Nach dem Ausfüllen eines Logins den Einmalcode (TOTP) kopieren')),
     pinSection(),
     deviceSection(),
+    el('h3', {}, t('Desktop-App')),
+    desktopSection(),
     el('h3', {}, t('Auf Webseiten')),
     webCheck('inlineMenu', s.inlineMenu, t('OmniVault-Knopf in Anmeldefeldern (passende Logins auswählen)')),
     webCheck('offerSave', s.offerSave, t('Nach dem Anmelden anbieten, neue Logins zu speichern und geänderte Passwörter zu übernehmen')),
     webCheck('passkeys', s.passkeys, t('Passkeys mit OmniVault anlegen und damit anmelden')),
     el('p', { className: 'hint' }, t('Alle drei brauchen Zugriff auf Webseiten; der Browser fragt beim Einschalten. Ausgefüllt wird nur, was zur Seite gehört, und nur auf Klick.')),
-    blockedSites(s.blockedSites),
+    ...blockedSites(s.blockedSites),
     frameTrustNote(),
     el('p', { className: 'hint' }, passkeyHint()),
-    s.passkeys ? passkeyStatus() : null,
+    s.passkeys ? passkeyStatus() : '',
     el('h3', {}, t('Synchronisieren')),
     el('label', {}, t('Entsperrte Konten automatisch abgleichen'), autoSync),
     el('p', { className: 'hint' }, t('Spiegel-Regeln zwischen Konten laufen bei jedem Abgleich mit (Werkzeuge → Spiegeln).')),
@@ -226,6 +228,36 @@ function deviceSection() {
         } }, t('Gerät entfernen')) : null));
   };
   draw().catch((e) => toast(e.message));
+  return box;
+}
+
+/** The connection to the desktop app: connect, state, open, lock, disconnect. */
+function desktopSection() {
+  const box = el('div', { className: 'pin-setting', id: 'desktop-setting' });
+  const button = (id, text, run, extra = '') => el('button', { type: 'button', id, className: `secondary${extra}`, onclick: async (e) => {
+    e.target.disabled = true;
+    try { await run(); } catch (err) { toast(err.message); }
+    draw(await call('desktopStatus').catch((err) => ({ linked: true, error: err.message })));
+  } }, text);
+  const draw = (s) => {
+    const state = !s.linked ? null
+      : s.error ? s.error
+        : !s.running ? t('Verbunden. Die Desktop-App läuft gerade nicht.')
+          : !s.sure ? t('Die Desktop-App ist gesperrt. Ob es wirklich deine ist, zeigt sich erst nach dem Entsperren.')
+            : s.locked ? t('Verbunden. Die Desktop-App ist gesperrt.') : t('Verbunden. Die Desktop-App ist entsperrt.');
+    box.replaceChildren(
+      el('p', { className: 'hint', id: 'desktop-state', role: 'status' }, state ?? t('Verbinde OmniVault im Browser mit der Desktop-App. Bisher zeigt es dann, ob die App gesperrt ist, und kann sie öffnen und sperren. Passwörter tauschen beide noch nicht aus.')),
+      el('p', { className: 'row', style: { justifyContent: 'flex-start', marginTop: '0', flexWrap: 'wrap' } },
+        s.linked ? [
+          button('desktop-show', t('App öffnen'), () => call('desktopShow')),
+          s.sure && !s.locked ? button('desktop-lock', t('App sperren'), () => call('desktopLock')) : null,
+          button('desktop-unlink', t('Trennen'), async () => {
+            if (await ask(t('Die Verbindung zur Desktop-App trennen? Entferne diesen Browser danach auch in der App unter „Einstellungen → Browser“.'), { ok: t('Trennen'), danger: true })) await call('desktopUnlink');
+          }, ' danger-text'),
+        ] : button('desktop-link', t('Mit App verbinden …'), () => call('openAppLink'))));
+  };
+  draw({ linked: false });
+  call('desktopStatus').then(draw).catch(() => {});
   return box;
 }
 

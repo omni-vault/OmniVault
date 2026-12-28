@@ -66,6 +66,7 @@ npm run test:psono        # sets up a local Psono server (PostgreSQL, port PS_PO
 npm run test:inline       # button in the login field, "Save login?", filling cards
 npm run test:security     # safeguards: list embedded or covered by a page, re-prompt, http pages and servers, export,
                           # what is left after locking (the pure logic is in test/security.test.js)
+npm run test:app-link     # pairing with the desktop app (simulated): code, refusals, state, locking, a program without the key
 npm run test:frames       # filling in embedded frames (two origins): question per pair of sites, note in the page,
                           # hidden frames, same-origin frames, list in the frame, "Save login?" from a frame, cards
 npm run test:i18n         # languages: browser language, language picker, every view in every language + pseudo-locale
