@@ -1294,5 +1294,9 @@
  "Solange ein Konto entsperrt ist, kann jeder an diesem Gerät deine Einträge benutzen. Die zweite Grenze gilt auch, während du arbeitest, und auch PIN und Geräteentsperrung öffnen danach nicht mehr.": "アカウントのロックが解除されている間は、この端末を使う誰もが項目を利用できます。2 つ目の制限は作業中でも適用され、その後は PIN や端末によるロック解除でも開けません。",
  "Andere Programme können die Zwischenablage lesen, solange der Wert darin steht. Beim Sperren aller Konten entfernt OmniVault ihn sofort.": "値がクリップボードにある間は、他のプログラムも読み取れます。すべてのアカウントをロックすると、OmniVault はすぐに値を削除します。",
  "Gilt auch für Unterdomains. Sinnvoll für Seiten, auf denen andere eigene Inhalte einbinden können.": "サブドメインにも適用されます。他の人が独自のコンテンツを埋め込めるサイトに便利です。",
- "Adresse ohne Verschlüsselung (http): Andere im Netzwerk können Anmeldung und Daten mitlesen oder verändern. Nimm https, wenn der Server es anbietet. Beim Verbinden fragt OmniVault noch einmal nach.": "暗号化されていないアドレス (http)：ネットワーク上の他者がサインイン情報やデータを読み取ったり変更したりできます。サーバーが対応していれば https を使用してください。接続時に OmniVault がもう一度確認します。"
+ "Adresse ohne Verschlüsselung (http): Andere im Netzwerk können Anmeldung und Daten mitlesen oder verändern. Nimm https, wenn der Server es anbietet. Beim Verbinden fragt OmniVault noch einmal nach.": "暗号化されていないアドレス (http)：ネットワーク上の他者がサインイン情報やデータを読み取ったり変更したりできます。サーバーが対応していれば https を使用してください。接続時に OmniVault がもう一度確認します。",
+ "Kopieren ist in den Einstellungen ausgeschaltet": "コピーは設定でオフになっています",
+ "Kopieren in die Zwischenablage ausschalten": "クリップボードへのコピーをオフにする",
+ "Dann lässt sich aus OmniVault nichts kopieren, auch nicht mit der Tastatur oder durch Markieren. Das schützt vor Programmen, die die Zwischenablage lesen. Passwörter kommen dann nur noch durch Ausfüllen auf die Seite.": "オンにすると、キーボード操作やテキスト選択でも OmniVault から何もコピーできなくなります。クリップボードを読み取るプログラムから保護されます。パスワードは自動入力でのみページに入力されます。",
+ "Send „{name}“ erstellt.": "Send「{name}」を作成しました。"
 }

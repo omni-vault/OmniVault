@@ -179,7 +179,7 @@ export async function openGenerator({ onUse, kind } = {}) {
     el('div', { className: 'row actions' },
       el('button', { type: 'button', className: 'secondary', onclick: () => back() }, t('Zurück')),
       el('button', { type: 'button', className: 'secondary', onclick: regenerate }, t('Neu erzeugen')),
-      el('button', { type: 'button', className: onUse ? 'secondary' : '', 'data-action': 'copy', onclick: async () => { await copy(value, LABELS[mode]()); remember(); } }, t('Kopieren')),
+      el('button', { type: 'button', className: onUse ? 'secondary copies' : 'copies', 'data-action': 'copy', onclick: async () => { await copy(value, LABELS[mode]()); remember(); } }, t('Kopieren')),
       onUse ? el('button', { type: 'button', 'data-action': 'use', onclick: async () => { if (!value) return; await remember(); onUse(value); } }, t('Übernehmen')) : null));
   regenerate();
   renderHistory();

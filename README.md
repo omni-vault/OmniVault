@@ -96,7 +96,8 @@ via LDAP, SAML or OIDC.
 **Everyday use**
 - All accounts in one list, even several of the same manager, each with its own color tag
 - Logins for the current website shown first; search by name, username, address, folder or account
-- One-click copy of username, password and TOTP code; live TOTP codes in the detail view
+- One-click copy of username, password and TOTP code (copying can be turned off completely); live TOTP codes in the
+  detail view
 - Fill logins with a click or a keyboard shortcut; optional OmniVault button inside login fields and a
   "Save login?" prompt – also in login and payment forms embedded from other sites (asks once per pair of sites)
 - Create and edit logins, notes, cards and identities, custom fields and folders (as far as each manager supports them)

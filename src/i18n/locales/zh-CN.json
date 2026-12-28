@@ -1294,5 +1294,9 @@
  "Solange ein Konto entsperrt ist, kann jeder an diesem Gerät deine Einträge benutzen. Die zweite Grenze gilt auch, während du arbeitest, und auch PIN und Geräteentsperrung öffnen danach nicht mehr.": "账户解锁期间，任何使用此设备的人都能使用你的项目。第二个时限在你操作时同样有效，到期后 PIN 和设备解锁也无法打开账户。",
  "Andere Programme können die Zwischenablage lesen, solange der Wert darin steht. Beim Sperren aller Konten entfernt OmniVault ihn sofort.": "只要该值仍在剪贴板中，其他程序就能读取它。锁定所有账户时，OmniVault 会立即将其清除。",
  "Gilt auch für Unterdomains. Sinnvoll für Seiten, auf denen andere eigene Inhalte einbinden können.": "同样适用于子域名。适合他人可以嵌入自己内容的网站。",
- "Adresse ohne Verschlüsselung (http): Andere im Netzwerk können Anmeldung und Daten mitlesen oder verändern. Nimm https, wenn der Server es anbietet. Beim Verbinden fragt OmniVault noch einmal nach.": "未加密的地址 (http)：网络中的其他人可能会读取或篡改登录信息和数据。如果服务器支持，请使用 https。连接时 OmniVault 会再次询问。"
+ "Adresse ohne Verschlüsselung (http): Andere im Netzwerk können Anmeldung und Daten mitlesen oder verändern. Nimm https, wenn der Server es anbietet. Beim Verbinden fragt OmniVault noch einmal nach.": "未加密的地址 (http)：网络中的其他人可能会读取或篡改登录信息和数据。如果服务器支持，请使用 https。连接时 OmniVault 会再次询问。",
+ "Kopieren ist in den Einstellungen ausgeschaltet": "已在设置中关闭复制",
+ "Kopieren in die Zwischenablage ausschalten": "关闭复制到剪贴板",
+ "Dann lässt sich aus OmniVault nichts kopieren, auch nicht mit der Tastatur oder durch Markieren. Das schützt vor Programmen, die die Zwischenablage lesen. Passwörter kommen dann nur noch durch Ausfüllen auf die Seite.": "开启后，无法从 OmniVault 复制任何内容，使用键盘或选择文本也不行。这可以防范读取剪贴板的程序。此时密码只能通过填充进入网页。",
+ "Send „{name}“ erstellt.": "已创建 Send“{name}”。"
 }

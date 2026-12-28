@@ -8,7 +8,7 @@ import { AZURE_BLOB_ORIGINS, endpoints } from '../providers/bitwarden/api.js';
 import { formatDateTime, mark } from '../i18n/index.js';
 import { requestPermissions } from './resume.js';
 import { S, providerOf } from './state.js';
-import { ask, call, copy, el, icon, iconButton, t, tn, toast } from './ui.js';
+import { ask, call, copy, copyOff, el, icon, iconButton, t, tn, toast } from './ui.js';
 
 /** Largest file OmniVault uploads (it travels base64-encoded between popup and background), as for attachments. */
 const MAX_UPLOAD_MB = 30;
@@ -187,7 +187,8 @@ function renderForm(body, rerender) {
       rerender();
       if (isNew) {
         toast(t('Send erstellt'));
-        if (await ask(t('Send „{name}“ erstellt. Link jetzt kopieren?', { name: saved.name }), { ok: t('Link kopieren') })) await copy(saved.link, t('Link'));
+        if (copyOff()) toast(t('Send „{name}“ erstellt.', { name: saved.name }));
+        else if (await ask(t('Send „{name}“ erstellt. Link jetzt kopieren?', { name: saved.name }), { ok: t('Link kopieren') })) await copy(saved.link, t('Link'));
       } else toast(t('Send gespeichert'));
     } catch (x) { toast(x.message, 6000); save.disabled = false; }
   } },

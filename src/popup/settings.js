@@ -10,7 +10,7 @@ import { deviceUnsupported, forgetCredential } from './device-unlock.js';
 import { requestPermissions } from './resume.js';
 import { S, providerOf, refresh } from './state.js';
 import { languagePicker } from './language.js';
-import { $, ask, back, badge, call, el, iconButton, promptText, show, t, tn, toast, tx } from './ui.js';
+import { $, ask, back, badge, call, el, iconButton, promptText, setCopyOff, show, t, tn, toast, tx } from './ui.js';
 
 const select = (name, value, options) => {
   const s = el('select', { name }, options.map(([v, l]) => el('option', { value: String(v) }, l)));
@@ -36,17 +36,22 @@ export async function openSettings() {
   const autoSync = select('autoSyncMinutes', s.autoSyncMinutes, [[0, t('aus')], [5, t('alle {n} Minuten', { n: 5 })], [15, t('alle {n} Minuten', { n: 15 })], [30, t('alle {n} Minuten', { n: 30 })], [60, t('stündlich')]]);
   const sysLock = el('input', { type: 'checkbox', name: 'lockOnSystemLock', checked: s.lockOnSystemLock });
   const totpCopy = el('input', { type: 'checkbox', name: 'copyTotpAfterFill', checked: !!s.copyTotpAfterFill });
+  const noCopy = el('input', { type: 'checkbox', name: 'noCopy', checked: !!s.noCopy });
+  const copyFields = () => { clip.disabled = totpCopy.disabled = noCopy.checked; };
+  copyFields();
   const commands = await ext.commands?.getAll?.().catch(() => []) ?? [];
   const shortcut = (name) => commands.find((c) => c.name === name)?.shortcut || t('nicht belegt');
 
   const save = async () => {
     S.state.settings = await call('setSettings', { patch: {
       autoLockMinutes: Number(autoLock.value), clipboardSeconds: Number(clip.value), lockOnSystemLock: sysLock.checked,
-      actionOpens: actionOpens.value, autoSyncMinutes: Number(autoSync.value), maxSessionHours: Number(maxSession.value), copyTotpAfterFill: totpCopy.checked,
+      actionOpens: actionOpens.value, autoSyncMinutes: Number(autoSync.value), maxSessionHours: Number(maxSession.value), copyTotpAfterFill: totpCopy.checked, noCopy: noCopy.checked,
     } });
+    setCopyOff(S.state.settings.noCopy);
+    copyFields();
     toast(t('Einstellungen gespeichert'));
   };
-  for (const c of [autoLock, maxSession, clip, sysLock, actionOpens, autoSync, totpCopy]) c.addEventListener('change', () => save().catch((e) => toast(e.message)));
+  for (const c of [autoLock, maxSession, clip, sysLock, actionOpens, autoSync, totpCopy, noCopy]) c.addEventListener('change', () => save().catch((e) => toast(e.message)));
 
   view.replaceChildren(
     el('h2', {}, t('Einstellungen')),
@@ -64,6 +69,8 @@ export async function openSettings() {
     el('label', {}, t('Kopierte Werte aus der Zwischenablage entfernen nach'), clip),
     el('p', { className: 'hint' }, t('Andere Programme können die Zwischenablage lesen, solange der Wert darin steht. Beim Sperren aller Konten entfernt OmniVault ihn sofort.')),
     el('label', { className: 'inline-check' }, totpCopy, t('Nach dem Ausfüllen eines Logins den Einmalcode (TOTP) kopieren')),
+    el('label', { className: 'inline-check' }, noCopy, t('Kopieren in die Zwischenablage ausschalten')),
+    el('p', { className: 'hint' }, t('Dann lässt sich aus OmniVault nichts kopieren, auch nicht mit der Tastatur oder durch Markieren. Das schützt vor Programmen, die die Zwischenablage lesen. Passwörter kommen dann nur noch durch Ausfüllen auf die Seite.')),
     pinSection(),
     deviceSection(),
     el('h3', {}, t('Auf Webseiten')),
