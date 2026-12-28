@@ -146,6 +146,7 @@ shows whether the real program provides it.
 | Feature | Bitwarden / Vaultwarden | Vault / OpenBao | Passbolt | Psono | CLI providers |
 |---|---| --- |---| --- |---|
 | Sign in with master password / passphrase | ✅ R (PBKDF2, Argon2id) | ✅ R (token or userpass) | ✅ R (private key + passphrase) | ✅ R (scrypt) | in the CLI (`op signin`, `lpass login`, `dcli sync`, gpg agent) |
+| Refuses weak key derivation settings from the server | ✅ S (at least 5,000 PBKDF2 iterations, or Argon2id 2 iterations / 16 MiB / 1 lane) | – | – | ✅ U (scrypt limits) | – |
 | OpenPGP keys: RSA, Ed25519/Cv25519, v6 according to RFC 9580 (Argon2 S2K, AEAD, SEIPD v2) | – | – | ✅ R (RSA, ECC), ✅ U (v6) ¹⁵ | – | – |
 | Bitwarden's new encryption format ("Encryption V2": COSE, XAES-256-GCM, cipher blobs) | ✅ U read; writing blocked ¹⁴ | – | – | – | – |
 | Sign in with API key | ✅ R | – | – | ❌ | – |

@@ -557,6 +557,8 @@
  "Anmeldung mit API-Schlüssel fehlgeschlagen: {msg}": "Échec de la connexion avec la clé d’API : {msg}",
  "Bitwarden: {msg}": "Bitwarden : {msg}",
  "Unbekannter KDF-Typ {kdf}": "Type de dérivation de clé inconnu {kdf}",
+ "Der Server verlangt eine Schlüsselableitung, die dein Master-Passwort zu schwach schützt. Die Anmeldung wurde abgebrochen, bevor das Passwort verwendet wurde. Ist das Konto sehr alt, erhöhe zuerst im Web-Tresor die KDF-Einstellungen.": "Le serveur demande une dérivation de clé trop faible pour protéger ton mot de passe principal. La connexion a été interrompue avant l’utilisation du mot de passe. Si le compte est très ancien, augmente d’abord ses paramètres KDF dans le coffre web.",
+ "Der Server verlangt eine Schlüsselableitung oberhalb der üblichen Grenzen. Die Anmeldung wurde abgebrochen, bevor das Passwort verwendet wurde.": "Le serveur demande une dérivation de clé au-delà des limites habituelles. La connexion a été interrompue avant l’utilisation du mot de passe.",
  "Unerwartete Schlüssellänge {n}": "Longueur de clé inattendue {n}",
  "Ungültiger EncString": "Valeur chiffrée non valide",
  "EncString-Typ {type} wird noch nicht unterstützt": "Le type de chiffrement {type} n’est pas encore pris en charge",

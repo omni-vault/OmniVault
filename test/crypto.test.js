@@ -8,7 +8,7 @@ import { fromHex, hex } from '../src/lib/bytes.js';
 import { totp } from '../src/lib/totp.js';
 import { baseDomain, matchesUrl } from '../src/lib/match.js';
 import {
-  decryptSym, decryptSymString, decryptUserKey, deriveMasterKey, encryptSym, hkdfExpand, splitKey, stretchMasterKey,
+  checkKdf, decryptSym, decryptSymString, decryptUserKey, deriveMasterKey, encryptSym, hkdfExpand, splitKey, stretchMasterKey,
 } from '../src/providers/bitwarden/crypto.js';
 
 test('argon2id library build – RFC 9106 §5.3 test vector', async () => {
@@ -47,6 +47,25 @@ test('User key unwrap with PBKDF2 master key; wrong password is detected', async
   assert.deepEqual(await decryptUserKey(protectedKey, mk), userKey);
   const wrong = await deriveMasterKey('wrong', 'user@example.com', kdf);
   await assert.rejects(decryptUserKey(protectedKey, wrong), { code: 'bad_password' });
+});
+
+test('KDF settings from the server: lowest and highest accepted, everything outside refused, gaps filled', async () => {
+  const pbkdf2 = (kdfIterations) => ({ kdf: 0, kdfIterations });
+  const argon = (o) => ({ kdf: 1, kdfIterations: 3, kdfMemory: 64, kdfParallelism: 4, ...o });
+  for (const ok of [pbkdf2(5000), pbkdf2(100_000), pbkdf2(2_000_000),
+    argon({ kdfIterations: 2, kdfMemory: 16, kdfParallelism: 1 }), argon({ kdfIterations: 10, kdfMemory: 1024, kdfParallelism: 16 })]) {
+    assert.deepEqual(checkKdf(ok), ok);
+  }
+  const weak = [pbkdf2(1), pbkdf2(4999), pbkdf2(0), pbkdf2(-1), pbkdf2(5000.5), pbkdf2(NaN), pbkdf2('600000'),
+    argon({ kdfIterations: 1 }), argon({ kdfMemory: 15 }), argon({ kdfParallelism: 0 })];
+  for (const kdf of weak) await assert.rejects(deriveMasterKey('pw', 'a@example.com', kdf), { code: 'weak_kdf' }, JSON.stringify(kdf));
+  const high = [pbkdf2(2_000_001), argon({ kdfIterations: 11 }), argon({ kdfMemory: 1025 }), argon({ kdfParallelism: 17 })];
+  for (const kdf of high) await assert.rejects(deriveMasterKey('pw', 'a@example.com', kdf), { code: 'unsupported' }, JSON.stringify(kdf));
+  for (const kdf of [{ kdf: 2, kdfIterations: 600_000 }, { kdf: 'toString' }, {}, null]) {
+    assert.throws(() => checkKdf(kdf), { code: 'unsupported' }, JSON.stringify(kdf));
+  }
+  assert.deepEqual(checkKdf({ kdf: 0 }), pbkdf2(600_000));
+  assert.deepEqual(checkKdf({ kdf: 1, kdfIterations: null }), argon());
 });
 
 test('TOTP – RFC 6238 SHA-1 vector at T=59s', async () => {

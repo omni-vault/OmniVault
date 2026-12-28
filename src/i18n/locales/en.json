@@ -556,6 +556,8 @@
  "Anmeldung mit API-Schlüssel fehlgeschlagen: {msg}": "Sign-in with API key failed: {msg}",
  "Bitwarden: {msg}": "Bitwarden: {msg}",
  "Unbekannter KDF-Typ {kdf}": "Unknown key derivation type {kdf}",
+ "Der Server verlangt eine Schlüsselableitung, die dein Master-Passwort zu schwach schützt. Die Anmeldung wurde abgebrochen, bevor das Passwort verwendet wurde. Ist das Konto sehr alt, erhöhe zuerst im Web-Tresor die KDF-Einstellungen.": "The server asks for a key derivation that is too weak to protect your master password. Sign-in was stopped before the password was used. If the account is very old, raise its KDF settings in the web vault first.",
+ "Der Server verlangt eine Schlüsselableitung oberhalb der üblichen Grenzen. Die Anmeldung wurde abgebrochen, bevor das Passwort verwendet wurde.": "The server asks for key derivation settings above the usual limits. Sign-in was stopped before the password was used.",
  "Unerwartete Schlüssellänge {n}": "Unexpected key length {n}",
  "Ungültiger EncString": "Invalid encrypted value",
  "EncString-Typ {type} wird noch nicht unterstützt": "Encryption type {type} isn't supported yet",

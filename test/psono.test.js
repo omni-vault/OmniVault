@@ -47,6 +47,7 @@ test('scrypt parameters from the server are bounded', () => {
   assert.deepEqual(checkParams('scrypt', { u: 14, r: 8, p: 1, l: 64 }), { u: 14, r: 8, p: 1, l: 64 });
   assert.deepEqual(checkParams(undefined, undefined), { u: 14, r: 8, p: 1, l: 64 });
   assert.throws(() => checkParams('scrypt', { u: 30, r: 8, p: 1, l: 64 }), /out of range/);
+  assert.throws(() => checkParams('scrypt', { u: 9, r: 8, p: 1, l: 64 }), /out of range/);
   assert.throws(() => checkParams('scrypt', { u: 14, r: 8, p: 1000, l: 64 }), /out of range/);
   assert.throws(() => checkParams('argon2', {}), /unsupported/);
 });

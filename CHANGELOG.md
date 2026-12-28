@@ -12,6 +12,13 @@
 - **`install.py` knows OmniVault's Chrome Web Store ID:** `python3 install.py` is enough for the store version;
   `--chrome-id` is only needed for a build you loaded unpacked (and is added to the store ID, not instead of it).
 
+### Security
+- **Bitwarden / Vaultwarden: lower limit for the key derivation.** The server tells OmniVault how much work goes into
+  hashing the master password. OmniVault used to accept any value, so a compromised server could have asked for a
+  single round and then guessed the password far more easily. Sign-in now stops before the password is used if the
+  server asks for less than 5,000 PBKDF2 iterations, or for Argon2id less than 2 iterations, 16 MiB or 1 lane; values
+  above Bitwarden's usual range are refused too. If your account is affected, raise its KDF settings in the web vault.
+
 ## 0.5.6 – 2026-11-23
 
 ### New

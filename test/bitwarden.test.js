@@ -44,8 +44,16 @@ test('login + sync with PBKDF2 (Vaultwarden URL layout)', async () => {
 });
 
 test('wrong password is reported', async () => {
-  await makeServer({ kdf: { kdf: 0, kdfIterations: 1000 } });
+  await makeServer({ kdf: { kdf: 0, kdfIterations: 5000 } });
   await assert.rejects(BitwardenProvider.login(config, { password: 'nope' }), { code: 'bad_password' });
+});
+
+test('a server asking for a weak key derivation gets nothing derived from the password', async () => {
+  for (const creds of [{ password: PASSWORD }, { password: PASSWORD, clientId: API_CLIENT_ID, clientSecret: API_CLIENT_SECRET }, { password: PASSWORD, requestEmailCode: true }]) {
+    const { calls } = await makeServer({ kdf: { kdf: 0, kdfIterations: 1 }, accountKdf: { kdf: 0, kdfIterations: 5000 } });
+    await assert.rejects(BitwardenProvider.login(config, creds), { code: 'weak_kdf' });
+    assert.deepEqual(calls, ['https://vault.example.org/identity/accounts/prelogin'], 'no request after prelogin');
+  }
 });
 
 test('Argon2id account with 2FA challenge', async () => {
@@ -66,7 +74,7 @@ test('security key (WebAuthn) as second factor: tab of the web vault with the cl
     allowCredentials: [{ id: 'a2V5MQ', type: 'public-key', transports: ['usb', 7] }, { type: 'public-key' }],
     extensions: { appid: 'https://vault.example.org/app-id.json', other: true },
   };
-  await makeServer({ kdf: { kdf: 0, kdfIterations: 1000 }, twoFactor: true, webauthn: { request, accept: '{"id":"a2V5MQ"}' } });
+  await makeServer({ kdf: { kdf: 0, kdfIterations: 5000 }, twoFactor: true, webauthn: { request, accept: '{"id":"a2V5MQ"}' } });
   const step = await BitwardenProvider.login(config, { password: PASSWORD, twoFactorProvider: '7' });
   assert.equal(step.status, 'needs_browser');
   assert.deepEqual(step.browser, {
@@ -86,19 +94,19 @@ test('security key (WebAuthn) as second factor: tab of the web vault with the cl
 
 test('security key: relying party of another domain or no request at all → clear errors', async () => {
   const request = { challenge: 'Y2g', rpId: 'other.example', allowCredentials: [] };
-  await makeServer({ kdf: { kdf: 0, kdfIterations: 1000 }, twoFactor: true, webauthn: { request, accept: 'x' } });
+  await makeServer({ kdf: { kdf: 0, kdfIterations: 5000 }, twoFactor: true, webauthn: { request, accept: 'x' } });
   await assert.rejects(BitwardenProvider.login(config, { password: PASSWORD, twoFactorProvider: '7' }), /other\.example.*vault\.example\.org/);
   // a parent domain is fine (the browser allows it), the AppID only over https
-  await makeServer({ kdf: { kdf: 0, kdfIterations: 1000 }, twoFactor: true, webauthn: { request: { ...request, rpId: 'example.org', extensions: { appid: 'http://vault.example.org/app-id.json' } }, accept: 'x' } });
+  await makeServer({ kdf: { kdf: 0, kdfIterations: 5000 }, twoFactor: true, webauthn: { request: { ...request, rpId: 'example.org', extensions: { appid: 'http://vault.example.org/app-id.json' } }, accept: 'x' } });
   const step = await BitwardenProvider.login(config, { password: PASSWORD, twoFactorProvider: '7' });
   assert.equal(step.browser.request.rpId, 'example.org');
   assert.equal(step.browser.request.appid, undefined);
-  await makeServer({ kdf: { kdf: 0, kdfIterations: 1000 }, twoFactor: true });
+  await makeServer({ kdf: { kdf: 0, kdfIterations: 5000 }, twoFactor: true });
   await assert.rejects(BitwardenProvider.login(config, { password: PASSWORD, twoFactorProvider: '7' }), /keine Anfrage für den Sicherheitsschlüssel/);
 });
 
 test('expired access token is refreshed during sync', async () => {
-  await makeServer({ kdf: { kdf: 0, kdfIterations: 1000 } });
+  await makeServer({ kdf: { kdf: 0, kdfIterations: 5000 } });
   const res = await BitwardenProvider.login(config, { password: PASSWORD });
   const { items, session } = await BitwardenProvider.sync(config, { ...res.session, expiresAt: 0 });
   assert.equal(items.length, 7);
@@ -107,7 +115,7 @@ test('expired access token is refreshed during sync', async () => {
 });
 
 async function loggedIn() {
-  await makeServer({ kdf: { kdf: 0, kdfIterations: 1000 } });
+  await makeServer({ kdf: { kdf: 0, kdfIterations: 5000 } });
   const res = await BitwardenProvider.login(config, { password: PASSWORD });
   const out = await BitwardenProvider.sync(config, res.session);
   return { ...out, session: out.session ?? res.session, by: Object.fromEntries(out.items.map((i) => [i.id, i])) };
@@ -134,7 +142,7 @@ test('all item types, custom fields, history and passkeys are decrypted', async 
 });
 
 test('login with personal API key (client_credentials)', async () => {
-  await makeServer({ kdf: { kdf: 0, kdfIterations: 1000 }, twoFactor: true });
+  await makeServer({ kdf: { kdf: 0, kdfIterations: 5000 }, twoFactor: true });
   await assert.rejects(BitwardenProvider.login(config, { password: PASSWORD, clientId: API_CLIENT_ID, clientSecret: 'wrong' }), /client_secret/);
   const res = await BitwardenProvider.login(config, { password: PASSWORD, clientId: API_CLIENT_ID, clientSecret: API_CLIENT_SECRET });
   assert.equal(res.status, 'ok', '2FA not needed with API key');

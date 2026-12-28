@@ -363,6 +363,23 @@ vendor/              OpenPGP.js, argon2id, Argon2 reference, @noble/ciphers, @no
   Bitwarden server and clients, October 2026); a custom field would be lost when editing in the Bitwarden apps,
   and the passkey would then silently return different PRF values – for websites that encrypt data with them,
   that would mean data loss.
+- Bitwarden / Vaultwarden key derivation: the server names the KDF settings (prelogin, or the token response after SSO)
+  and, on password sign-in, receives a hash derived with them. A compromised server could therefore lower them to make
+  guessing the master password cheap. `checkKdf` (`src/providers/bitwarden/crypto.js`) runs inside `deriveMasterKey`,
+  before anything is derived or sent, for every sign-in method:
+
+  | Setting | Lowest | Highest | If the server names none |
+  |---|---|---|---|
+  | PBKDF2-SHA256 iterations | 5,000 | 2,000,000 | 600,000 |
+  | Argon2id iterations | 2 | 10 | 3 |
+  | Argon2id memory (MiB) | 16 | 1,024 | 64 |
+  | Argon2id parallelism | 1 | 16 | 4 |
+
+  Anything outside, not a whole number or of an unknown KDF type ends the sign-in; there is no way to continue anyway.
+  5,000 was Bitwarden's default in its early years, so old accounts still get in. The floor stops an extreme downgrade
+  only: a server can still announce 5,000 for an account set to 600,000, and OmniVault does not notice or warn.
+  OmniVault Desktop is meant to use the same limits; change both together. Psono's scrypt settings have limits of their own
+  (`src/providers/psono/crypto.js`).
 - Self-hosted servers: host permission is only requested when connecting.
 - Passbolt with a second factor: the refresh token lives only in `storage.session`; the optional `cookies` permission
   is used only to read and delete Passbolt's `refresh_token` cookie of the account's server (see above).

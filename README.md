@@ -293,6 +293,10 @@ What OmniVault stores and where it sends data is described in detail in the [pri
   another site OmniVault asks once and shows where it filled.
 - **Passkeys are site-bound.** A website only gets its own passkey back; private keys never reach the popup UI and
   leave the background only encrypted, on their way to your server.
+- **No weak key derivation (Bitwarden, Vaultwarden).** The server sets how expensive guessing your master password is.
+  OmniVault stops the sign-in before using the password if the server asks for less than 5,000 PBKDF2 iterations (or
+  Argon2id below 2 iterations, 16 MiB, 1 lane). That blocks a manipulated server, but it is only a floor: Bitwarden's
+  current default is 600,000 iterations, which you can set in the web vault.
 - **Server pinning (Passbolt, Psono).** OmniVault remembers your Passbolt or Psono server's key on first sign-in and
   refuses to sign in if it changes.
 - **Command-line tools get secrets via stdin,** never on the command line. One exception is editing entries in

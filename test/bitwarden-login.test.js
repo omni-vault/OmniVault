@@ -156,6 +156,19 @@ test('SSO: prevalidate, authorize with PKCE and the fixed return address, code e
   assert.equal(handle.flow.tokenForms.at(-1).grant_type, 'refresh_token');
 });
 
+test('SSO: a weak key derivation in the token response is refused as well', async () => {
+  const { handle, seen } = await server({ sso: { identifier: 'acme' }, kdf: { kdf: 0, kdfIterations: 1 }, accountKdf: { kdf: 0, kdfIterations: 5000 } });
+  const config = { id: 'a', server: ORIGIN, email: EMAIL, login: 'sso', ssoIdentifier: 'acme' };
+  const first = await BitwardenProvider.login(config, {});
+  const back = await click(handle, await browse(handle, first.browser.url), 'idp-approve');
+  const cfg2 = { ...config, deviceId: first.configPatch.deviceId };
+  const second = await BitwardenProvider.login(cfg2, { pending: first.pending, browserUrl: back.url });
+  assert.equal(second.status, 'needs_password');
+  const before = seen.length;
+  await assert.rejects(BitwardenProvider.login(cfg2, { pending: second.pending, password: PASSWORD }), { code: 'weak_kdf' });
+  assert.equal(seen.length, before);
+});
+
 test('SSO with a second factor: the code grant is repeated with TOTP', async () => {
   const { handle } = await server({ sso: { identifier: 'acme' }, ssoTwoFactor: true });
   const config = { id: 'a', server: ORIGIN, email: EMAIL, login: 'sso', ssoIdentifier: 'acme', deviceId: 'dev-1' };
