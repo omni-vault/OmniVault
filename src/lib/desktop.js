@@ -122,22 +122,48 @@ export function pair(confirm) {
 /* ---------- questions ---------- */
 
 let queue = Promise.resolve();
-/** One encrypted question; one after the other, because the app accepts a pairing only once at a time. */
-function ask(op) {
+/** Questions that are not answered yet, without `nextState`. */
+let urgent = 0;
+/** Ends the open `nextState`, so that a question does not have to wait for it. */
+let release = () => {};
+
+/** One connection after the other, because the app accepts a pairing only once at a time. */
+function inTurn(work) {
   const run = queue.then(() => withHost(async (host) => {
     const link = await stored();
     if (!link) throw fail(reason('not-paired'), 'not-paired');
-    const hs = await startLink(link.id, link.key);
-    const { d } = await host.ask({ op: 'open', id: b64(link.id), d: b64(await hs.first()) });
-    const channel = await hs.finish(fromB64(d));
-    const r = await host.ask({ op: 'msg', d: b64(await channel.seal(te.encode(JSON.stringify({ op })))) });
-    const answer = JSON.parse(new TextDecoder().decode(await channel.open(fromB64(r.d))));
-    await host.ask({ op: 'close' });
-    return answer;
+    return work(host, link);
   }));
   queue = run.catch(() => {});
   return run;
 }
+
+/** Opens the encrypted channel; returns a function that asks one question. */
+async function connect(host, link, more) {
+  const hs = await startLink(link.id, link.key);
+  const { d } = await host.ask({ op: 'open', id: b64(link.id), d: b64(await hs.first()), ...more });
+  const channel = await hs.finish(fromB64(d));
+  return async (question) => {
+    const r = await host.ask({ op: 'msg', d: b64(await channel.seal(te.encode(JSON.stringify(question)))) });
+    return JSON.parse(new TextDecoder().decode(await channel.open(fromB64(r.d))));
+  };
+}
+
+async function ask(op) {
+  urgent++;
+  release();
+  try {
+    return await inTurn(async (host, link) => {
+      const answer = await (await connect(host, link))({ op });
+      await host.ask({ op: 'close' });
+      return answer;
+    });
+  } finally {
+    urgent--;
+  }
+}
+
+const proven = ({ locked, version }) => ({ linked: true, running: true, sure: true, locked: !!locked, version: String(version) });
 
 /**
  * What the settings show. `sure` is false when the app could not prove that it is the paired one: after its start it
@@ -146,12 +172,74 @@ function ask(op) {
 export async function status() {
   if (!await isLinked()) return { linked: false };
   try {
-    const { locked, version } = await ask('status');
-    return { linked: true, running: true, sure: true, locked: !!locked, version: String(version) };
+    return proven(await ask('status'));
   } catch (e) {
     if (e.code === 'locked') return { linked: true, running: true, sure: false, locked: true };
     if (e.code === 'core-not-running') return { linked: true, running: false };
     return { linked: true, error: e.message };
+  }
+}
+
+/**
+ * The state after `last` as soon as the app reports a change by itself, for example that it was unlocked. After a start
+ * of the app its answer to `open` comes only then, because it cannot prove itself earlier.
+ */
+function nextState(last) {
+  return inTurn(async (host, link) => {
+    const stop = () => { if (urgent || again || !watchers.size) throw fail('', 'stopped'); };
+    stop();
+    let closed;
+    release = () => { closed ??= host.ask({ op: 'close' }).catch(() => {}); };
+    try {
+      const question = await connect(host, link, last.sure ? {} : { wait: true });
+      stop();
+      return proven(await question(last.sure ? { op: 'wait', locked: last.locked } : { op: 'status' }));
+    } catch (e) {
+      stop();
+      throw e;
+    } finally {
+      release();
+      release = () => {};
+      await closed; // the app has to be done with this connection before the next one
+    }
+  });
+}
+
+const watchers = new Set();
+let watching = false;
+let again = false;
+
+/** Reports the state to `tell` now and after every change, until the returned function is called. */
+export function watch(tell) {
+  watchers.add(tell);
+  refresh().catch(() => {});
+  return () => { watchers.delete(tell); if (!watchers.size) release(); };
+}
+
+/** Looks again. Needed after an action, because an app that is not running cannot report its start. */
+export async function refresh() {
+  again = true;
+  if (watching) { release(); return; }
+  watching = true;
+  try {
+    let state;
+    while (watchers.size) {
+      if (again) {
+        again = false;
+        state = await status();
+      }
+      for (const tell of watchers) tell(state);
+      if (!state.running && !again) break;
+      if (again) continue;
+      try {
+        state = await nextState(state);
+      } catch (e) {
+        if (e.code !== 'stopped') await new Promise((r) => setTimeout(r, 1000)); // for example an app that just ended
+        again = true;
+      }
+    }
+  } finally {
+    watching = false;
   }
 }
 

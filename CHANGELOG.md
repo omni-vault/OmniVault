@@ -13,7 +13,8 @@
   `--chrome-id` is only needed for a build you loaded unpacked (and is added to the store ID, not instead of it).
 
 - **Connect with the desktop app** (Settings → Desktop app): both sides show a six-digit code that you compare and
-  confirm once. After that the extension shows whether the app is locked, and can open and lock it. Everything between
+  confirm once. After that the extension shows whether the app is locked, and can open and lock it. The app reports by
+  itself when it is unlocked or locked. Everything between
   the two is end-to-end encrypted, and a program that only poses as the app is refused. Passwords are not exchanged
   yet, and the extension keeps working without the app.
 
