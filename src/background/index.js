@@ -4,6 +4,7 @@
 // Background router: the only place that holds keys and decrypted items.
 import { browserLanguages, language, resolveLanguage, setLanguage, t, tn } from '../i18n/index.js';
 import { ext } from '../lib/browser.js';
+import * as desktop from '../lib/desktop.js';
 import { generateSecret } from '../lib/generator.js';
 import { downgradesToHttp, isLocalHost, matchesUrl } from '../lib/match.js';
 import { totp } from '../lib/totp.js';
@@ -1178,6 +1179,15 @@ const handlers = {
     });
     await ext.storage.session.set({ deviceWindow: { id: w.id, action, returnTo, windowId } });
     return { id: w.id };
+  },
+  // the desktop app: a paired app can be asked for its state, locked and brought to the front
+  desktopStatus: () => desktop.status(),
+  desktopLock: () => desktop.lockApp(),
+  desktopShow: () => desktop.showApp(),
+  desktopUnlink: () => desktop.unlink(),
+  /** Pairing in a window of its own: the popup would close as soon as the user looks at the code in the app. */
+  async openAppLink() {
+    await ext.windows.create({ url: ext.runtime.getURL('app-link.html'), type: 'popup', width: 440, height: 440, focused: true });
   },
   /** The device window is done (or cancelled): closes it and continues in the popup (reopened) or the sidebar. */
   async deviceWindowDone({ ok = false, message }) {

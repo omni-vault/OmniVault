@@ -12,6 +12,11 @@
 - **`install.py` knows OmniVault's Chrome Web Store ID:** `python3 install.py` is enough for the store version;
   `--chrome-id` is only needed for a build you loaded unpacked (and is added to the store ID, not instead of it).
 
+- **Connect with the desktop app** (Settings → Desktop app): both sides show a six-digit code that you compare and
+  confirm once. After that the extension shows whether the app is locked, and can open and lock it. Everything between
+  the two is end-to-end encrypted, and a program that only poses as the app is refused. Passwords are not exchanged
+  yet, and the extension keeps working without the app.
+
 ### Security
 - **Entries with "master password re-prompt" ask for it** before OmniVault shows, copies, fills or edits them.
 - **Bitwarden's match rules are honoured** ("Host", "Starts with", "Exact", "Regular expression", "Never"); addresses
