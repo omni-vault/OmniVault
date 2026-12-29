@@ -80,6 +80,7 @@ async function handle(m) {
   if (m.op === 'open') {
     if (m.id !== s.id) return no('not-paired');
     opened = m;
+    if (s.mode === 'mute') await until(() => state().mode !== 'mute');
     if (s.mode === 'fresh') { // started, but not unlocked yet
       if (m.wait) await until(() => state().mode !== 'fresh');
       if (state().mode === 'fresh') return no('locked');

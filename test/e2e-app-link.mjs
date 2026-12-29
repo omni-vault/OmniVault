@@ -80,6 +80,10 @@ try {
     await popup.waitForTimeout(700);
     return popup.textContent('#desktop-state');
   };
+  const shows = async (text, why) => {
+    const ok = await popup.waitForFunction((x) => document.querySelector('#desktop-state').textContent.includes(x), text, { timeout: 5000 }).then(() => true, () => false);
+    check(ok, `${why}${ok ? '' : `: ${await popup.textContent('#desktop-state')}`}`);
+  };
   await settings();
   check(await popup.isVisible('#desktop-link'), 'a refused pairing is not stored');
   check(!/\[object|null/.test(await popup.textContent('#view-settings')), 'settings show no internal values');
@@ -90,16 +94,13 @@ try {
   await link.waitForFunction(() => document.querySelector('#link-status').textContent.includes('ist mit der Desktop-App verbunden'));
   check(await link.isHidden('#link-go') && await link.isHidden('#link-error'), `connected as ${state().name}`);
 
-  check((await settings()).includes('ist entsperrt'), 'settings: unlocked');
+  await settings();
+  await shows('ist entsperrt', 'settings: unlocked');
   await popup.evaluate(() => document.querySelector('#desktop-setting').previousElementSibling.scrollIntoView());
   await popup.screenshot({ path: join(shots, 'app-link-settings.png') });
   await popup.click('#desktop-lock');
   await popup.waitForFunction(() => document.querySelector('#desktop-state').textContent.includes('ist gesperrt'));
   check(state().locked === true && await popup.isHidden('#desktop-lock'), 'locked through the extension');
-  const shows = async (text, why) => {
-    const ok = await popup.waitForFunction((x) => document.querySelector('#desktop-state').textContent.includes(x), text, { timeout: 5000 }).then(() => true, () => false);
-    check(ok, `${why}${ok ? '' : `: ${await popup.textContent('#desktop-state')}`}`);
-  };
   set({ locked: false });
   await shows('ist entsperrt', 'the app reports by itself that it was unlocked');
   set({ locked: true });
@@ -127,6 +128,22 @@ try {
   await popup.click('#desktop-show');
   await popup.waitForTimeout(700);
   check(state().shown === 1, 'the app was asked to show its window');
+
+  // after a restart the extension knows its connection, although the app does not answer yet
+  set({ mode: 'mute' });
+  await popup.goto('about:blank');
+  const cdp = await ctx.newCDPSession(popup);
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.stopAllWorkers'); // what a reload does to the background script
+  await popup.waitForTimeout(300);
+  await popup.goto(`chrome-extension://${extId}/popup.html`);
+  await popup.click('#btn-settings');
+  await popup.waitForSelector('#desktop-setting button');
+  check(await popup.isHidden('#desktop-link') && (await popup.textContent('#desktop-state')).includes('wird gefragt'), 'restarted: connected, and the app is being asked');
+  check(await popup.waitForFunction(() => document.querySelector('#desktop-state').textContent.includes('antwortet nicht'), null, { timeout: 12000 }).then(() => true, () => false), 'a silent app gets a message');
+  set({ mode: 'open', locked: false });
+  await settings();
+  await shows('ist entsperrt', 'and the state is right once it answers');
 
   // logins from the app
   const msg = (type, payload = {}) => popup.evaluate(([t, p]) => chrome.runtime.sendMessage({ type: t, ...p }).then((r) => { if (!r.ok) throw new Error(r.error); return r.result; }), [type, payload]);
@@ -227,11 +244,14 @@ try {
   await site.close();
 
   set({ mode: 'impostor' });
-  check((await settings()).includes('fehlgeschlagen'), 'a program without the key is refused');
+  await settings();
+  await shows('fehlgeschlagen', 'a program without the key is refused');
   set({ mode: 'stopped' });
-  check((await settings()).includes('läuft gerade nicht'), 'the app is not running');
+  await settings();
+  await shows('läuft gerade nicht', 'the app is not running');
   set({ mode: 'open', id: 'AAAA' });
-  check((await settings()).includes('kennt diesen Browser nicht mehr'), 'removed in the app');
+  await settings();
+  await shows('kennt diesen Browser nicht mehr', 'removed in the app');
 
   await popup.click('#desktop-unlink');
   await popup.click('dialog[open] button:has-text("Trennen")');

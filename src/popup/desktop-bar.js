@@ -24,6 +24,7 @@ export function drawDesktopBar() {
   }, ...more }, label);
   const small = (id, name, title, run) => button(id, icon(name, { size: 15 }), run, { className: 'icon', title, 'aria-label': title });
   const text = s.asking ? t('Bestätige in der Desktop-App.')
+    : s.checking ? t('Desktop-App wird gefragt …')
     : s.error ? s.error
       : !s.running ? t('Desktop-App läuft nicht')
         : s.locked ? t('Desktop-App gesperrt') : t('Desktop-App entsperrt');

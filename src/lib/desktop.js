@@ -18,6 +18,8 @@ const LIMIT = 10_000;
 const CLOSE_LIMIT = 2000;
 /** The last helper did not even react to the end of a question. */
 let silent = false;
+/** The last state that was reported. */
+let known;
 
 const fail = (message, reason) => Object.assign(new Error(message), { code: reason });
 
@@ -108,7 +110,10 @@ function db(mode, work) {
 /** `{ id, key }` or undefined. The key cannot be exported, not even by OmniVault itself. */
 const stored = () => db('readonly', (s) => s.get('link'));
 export const isLinked = async () => !!(await stored());
-export const unlink = () => db('readwrite', (s) => s.delete('link'));
+export async function unlink() {
+  await db('readwrite', (s) => s.delete('link'));
+  known = undefined;
+}
 
 /* ---------- pairing ---------- */
 
@@ -190,7 +195,6 @@ async function ask(op) {
 
 /** Whether the user is deciding in the app at the moment. */
 let asking = false;
-let known;
 const report = (state) => { known = state; for (const tell of watchers) tell({ ...state, asking }); };
 
 /**
@@ -203,7 +207,7 @@ export async function requestLogin(question, signal) {
   urgent++;
   release();
   asking = true;
-  report(known ?? { linked: true });
+  report(known ?? { linked: true, checking: true });
   try {
     const answer = inTurn(async (host, link) => {
       const close = () => host.close();
@@ -227,7 +231,7 @@ export async function requestLogin(question, signal) {
   } finally {
     urgent--;
     asking = false;
-    report(known);
+    report(known ?? { linked: true, checking: true });
   }
 }
 
@@ -240,7 +244,11 @@ const proven = ({ locked, version }) => ({ linked: true, running: true, sure: tr
 export async function status() {
   if (!await isLinked()) return { linked: false };
   try {
-    return proven(await ask('status'));
+    return proven(await ask('status').catch(async (e) => {
+      if (e.code !== 'in-use') throw e;
+      await new Promise((r) => setTimeout(r, 1500)); // the app may still be ending the connection from before a reload
+      return ask('status');
+    }));
   } catch (e) {
     if (e.code === 'locked') return { linked: true, running: true, sure: false, locked: true };
     if (e.code === 'core-not-running') return { linked: true, running: false };
@@ -284,7 +292,9 @@ let again = false;
 /** Reports the state to `tell` now and after every change, until the returned function is called. */
 export function watch(tell) {
   watchers.add(tell);
-  if (asking) tell({ ...(known ?? { linked: true }), asking });
+  // what is certain already, because the app can take a while to answer: never "not connected" by mistake
+  if (known?.linked) tell({ ...known, asking });
+  else isLinked().then((linked) => { if (linked && !known?.linked) tell({ linked, checking: true, asking }); }).catch(() => {});
   refresh().catch(() => {});
   return () => { watchers.delete(tell); if (!watchers.size) release(); };
 }

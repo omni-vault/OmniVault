@@ -246,6 +246,7 @@ function desktopSection() {
   const draw = (s) => {
     const state = !s.linked ? null
       : s.asking ? t('Bestätige in der Desktop-App.')
+      : s.checking ? t('Verbunden. Die Desktop-App wird gefragt …')
       : s.error ? s.error
         : !s.running ? t('Verbunden. Die Desktop-App läuft gerade nicht.')
           : !s.sure ? t('Die Desktop-App ist gesperrt. Ob es wirklich deine ist, zeigt sich erst nach dem Entsperren.')
@@ -262,7 +263,7 @@ function desktopSection() {
           }, ' danger-text'),
         ] : button('desktop-link', t('Mit App verbinden …'), () => call('openAppLink'))));
   };
-  draw({ linked: false });
+  // stays empty until it is known whether there is a connection
   const shown = () => box.isConnected && !box.closest('[hidden]');
   /** The app reports changes by itself for as long as the settings are visible. */
   const watch = () => {
