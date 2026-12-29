@@ -36,6 +36,14 @@ async function answer(hs, first) {
   return { reply: concat(hs.own.pub, body), channel: new Channel(new Cipher(out), new Cipher(inp)) };
 }
 
+/** Waits for a change or for the next request, like the app. */
+async function until(done) {
+  waiting = true;
+  while (waiting && !done()) await new Promise((r) => setTimeout(r, 50));
+  waiting = false;
+}
+
+let waiting = false;
 let pairing;
 let link;
 const ok = (more) => ({ ok: true, ...more });
@@ -69,14 +77,19 @@ async function handle(m) {
   }
   if (m.op === 'open') {
     if (m.id !== s.id) return no('not-paired');
+    if (s.mode === 'fresh') { // started, but not unlocked yet
+      if (m.wait) await until(() => state().mode !== 'fresh');
+      if (state().mode === 'fresh') return no('locked');
+    }
     if (s.mode === 'impostor') return ok({ d: b64((await answer(await startPairing(), d.slice(0, 32))).reply) });
     const { reply, channel } = await answer(await startLink(fromB64(s.id), await importPsk(fromB64(s.key))), d);
     link = channel;
     return ok({ d: b64(reply) });
   }
   if (m.op === 'msg') {
-    const { op } = JSON.parse(new TextDecoder().decode(await link.open(d)));
+    const { op, locked } = JSON.parse(new TextDecoder().decode(await link.open(d)));
     if (op === 'lock') change({ locked: true });
+    if (op === 'wait') await until(() => state().locked !== locked);
     return ok({ d: b64(await link.seal(new TextEncoder().encode(JSON.stringify({ ok: true, locked: state().locked, version: '0.0.0' })))) });
   }
   return m.op === 'close' ? ok() : no('unknown-op');
@@ -90,6 +103,7 @@ process.stdin.on('data', (chunk) => {
     const end = 4 + buffer.readUInt32LE(0);
     const m = JSON.parse(buffer.subarray(4, end));
     buffer = buffer.subarray(end);
+    if (state().mode !== 'old') waiting = false; // an old helper forwards nothing while a question waits
     queue = queue.then(() => handle(m)).catch(() => no('refused')).then((r) => {
       const out = Buffer.from(JSON.stringify(r));
       const size = Buffer.alloc(4);

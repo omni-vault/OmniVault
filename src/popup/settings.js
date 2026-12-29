@@ -213,7 +213,7 @@ function deviceSection() {
       el('p', { className: 'hint' }, on
         ? t('Entsperren mit dem Gerät ist eingerichtet. Nach dem automatischen Sperren genügt Windows Hello, Touch ID, das Smartphone oder der Sicherheitsschlüssel; nach einem Neustart des Browsers ist das Master-Passwort nötig.')
         : why ?? t('Auch mit Windows Hello, Touch ID, dem Smartphone oder einem Sicherheitsschlüssel lassen sich die Konten nach dem automatischen Sperren wieder öffnen. OmniVault legt dafür einen Passkey für sich selbst an. Nach einem Neustart des Browsers ist das Master-Passwort nötig.')),
-      why ? null : el('p', { className: 'row', style: { justifyContent: 'flex-start', marginTop: '0' } },
+      why ? '' : el('p', { className: 'row', style: { justifyContent: 'flex-start', marginTop: '0' } },
         el('button', { type: 'button', className: 'secondary', onclick: async () => {
           busy(true);
           try {
@@ -238,13 +238,17 @@ function deviceSection() {
   return box;
 }
 
+let desktopPort = null;
+let desktopBox;
+
 /** The connection to the desktop app: connect, state, open, lock, disconnect. */
 function desktopSection() {
   const box = el('div', { className: 'pin-setting', id: 'desktop-setting' });
   const button = (id, text, run, extra = '') => el('button', { type: 'button', id, className: `secondary${extra}`, onclick: async (e) => {
     e.target.disabled = true;
     try { await run(); } catch (err) { toast(err.message); }
-    draw(await call('desktopStatus').catch((err) => ({ linked: true, error: err.message })));
+    e.target.disabled = false;
+    if (desktopPort) call('desktopRefresh').catch(() => {}); else watch();
   } }, text);
   const draw = (s) => {
     const state = !s.linked ? null
@@ -264,7 +268,27 @@ function desktopSection() {
         ] : button('desktop-link', t('Mit App verbinden …'), () => call('openAppLink'))));
   };
   draw({ linked: false });
-  call('desktopStatus').then(draw).catch(() => {});
+  const shown = () => box.isConnected && !box.closest('[hidden]');
+  /** The app reports changes by itself for as long as the settings are visible. */
+  const watch = () => {
+    desktopPort?.disconnect();
+    const port = ext.runtime.connect({ name: 'desktop' });
+    desktopPort = port;
+    port.onMessage.addListener(draw);
+    // the browser ends the background script when nothing happens
+    port.onDisconnect.addListener(() => { if (desktopPort === port) desktopPort = null; });
+  };
+  const leave = () => setTimeout(() => {
+    if (shown()) return;
+    document.removeEventListener('ov:navigate', leave);
+    window.removeEventListener('focus', look);
+    if (desktopBox === box) { desktopPort?.disconnect(); desktopPort = null; }
+  });
+  const look = () => { if (!desktopPort && shown()) watch(); };
+  document.addEventListener('ov:navigate', leave);
+  window.addEventListener('focus', look);
+  desktopBox = box;
+  watch();
   return box;
 }
 

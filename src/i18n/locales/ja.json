@@ -1329,5 +1329,6 @@
  "Entsperre zuerst die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“.": "まずデスクトップアプリのロックを解除し、「設定 → ブラウザー」で「ブラウザーを接続」を選んでください。",
  "Entsperre die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“. Klicke dann hier auf „Verbinden“. Der Browser fragt eventuell, ob OmniVault mit Programmen auf dem Computer sprechen darf.": "デスクトップアプリのロックを解除し、「設定 → ブラウザー」で「ブラウザーを接続」を選んでください。その後、ここで「接続」をクリックします。OmniVault がコンピューター上のプログラムと通信してよいか、ブラウザーが確認する場合があります。",
  "Die Verbindung zur Desktop-App trennen? Entferne diesen Browser danach auch in der App unter „Einstellungen → Browser“.": "デスクトップアプリから切断しますか？その後、アプリの「設定 → ブラウザー」でもこのブラウザーを削除してください。",
- "Verbinde OmniVault im Browser mit der Desktop-App. Bisher zeigt es dann, ob die App gesperrt ist, und kann sie öffnen und sperren. Passwörter tauschen beide noch nicht aus.": "ブラウザーの OmniVault をデスクトップアプリと接続します。現在は、アプリがロックされているかの表示と、アプリを開く・ロックする操作ができます。パスワードはまだやり取りしません。"
+ "Verbinde OmniVault im Browser mit der Desktop-App. Bisher zeigt es dann, ob die App gesperrt ist, und kann sie öffnen und sperren. Passwörter tauschen beide noch nicht aus.": "ブラウザーの OmniVault をデスクトップアプリと接続します。現在は、アプリがロックされているかの表示と、アプリを開く・ロックする操作ができます。パスワードはまだやり取りしません。",
+ "Das Hilfsprogramm der Desktop-App antwortet nicht, vielleicht ist es veraltet. Beende OmniVault auf dem Computer, starte die neueste Version und danach den Browser neu.": "デスクトップアプリの補助プログラムが応答しません。古い可能性があります。コンピューターの OmniVault を終了して最新版を起動し、その後ブラウザーを再起動してください。"
 }

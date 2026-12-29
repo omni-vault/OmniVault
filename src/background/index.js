@@ -1181,7 +1181,7 @@ const handlers = {
     return { id: w.id };
   },
   // the desktop app: a paired app can be asked for its state, locked and brought to the front
-  desktopStatus: () => desktop.status(),
+  desktopRefresh() { desktop.refresh().catch(() => {}); },
   desktopLock: () => desktop.lockApp(),
   desktopShow: () => desktop.showApp(),
   desktopUnlink: () => desktop.unlink(),
@@ -1405,6 +1405,12 @@ const handlers = {
 /** The interface language for messages, menus and texts created here; set before any message is answered. */
 const applyLanguage = (settings) => setLanguage(resolveLanguage(settings.language, browserLanguages()));
 const languageReady = getSettings().then(applyLanguage).catch(() => {});
+
+// Settings that are open show the state of the desktop app, which reports changes by itself.
+ext.runtime.onConnect.addListener((port) => {
+  if (port.name !== 'desktop' || port.sender?.id !== ext.runtime.id || !port.sender.url?.startsWith(ext.runtime.getURL(''))) { port.disconnect(); return; }
+  port.onDisconnect.addListener(desktop.watch((state) => port.postMessage(state)));
+});
 
 ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (sender.id !== ext.runtime.id) return false;

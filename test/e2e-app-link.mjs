@@ -85,6 +85,34 @@ try {
   await popup.click('#desktop-lock');
   await popup.waitForFunction(() => document.querySelector('#desktop-state').textContent.includes('ist gesperrt'));
   check(state().locked === true && await popup.isHidden('#desktop-lock'), 'locked through the extension');
+  const shows = async (text, why) => {
+    const ok = await popup.waitForFunction((x) => document.querySelector('#desktop-state').textContent.includes(x), text, { timeout: 5000 }).then(() => true, () => false);
+    check(ok, `${why}${ok ? '' : `: ${await popup.textContent('#desktop-state')}`}`);
+  };
+  set({ locked: false });
+  await shows('ist entsperrt', 'the app reports by itself that it was unlocked');
+  set({ locked: true });
+  await shows('ist gesperrt', 'and that it was locked');
+  const second = await open('popup.html', 380, 560);
+  await second.waitForSelector('#empty:not([hidden])');
+  await second.click('#btn-settings');
+  await second.waitForFunction(() => document.querySelector('#desktop-state')?.textContent.includes('ist gesperrt'));
+  set({ locked: false });
+  await second.waitForFunction(() => document.querySelector('#desktop-state').textContent.includes('ist entsperrt'));
+  await shows('ist entsperrt', 'two open views both hear about it');
+  await second.close();
+  set({ mode: 'fresh', locked: true });
+  await settings();
+  await shows('zeigt sich erst nach dem Entsperren', 'after a start the app cannot prove itself yet');
+  set({ mode: 'open', locked: false });
+  await shows('ist entsperrt', 'and reports when it can');
+  // a helper of an older version: the open question cannot be ended, but nothing may hang because of it
+  set({ mode: 'old' });
+  await popup.waitForTimeout(300);
+  await popup.click('#desktop-lock');
+  check(await popup.waitForFunction(() => !document.querySelector('#desktop-lock'), null, { timeout: 8000 }).then(() => true, () => false) && state().locked === true, 'an old helper does not stop the next question');
+  set({ mode: 'open', locked: false });
+  await settings();
   await popup.click('#desktop-show');
   await popup.waitForTimeout(700);
   check(state().shown === 1, 'the app was asked to show its window');

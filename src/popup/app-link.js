@@ -33,6 +33,7 @@ $('link-go').addEventListener('click', async () => {
     say(t('Verbindung wird aufgebaut …'));
     await pair(confirm);
     say(t('Dieser Browser ist mit der Desktop-App verbunden.'));
+    ext.runtime.sendMessage({ type: 'desktopRefresh' }).catch(() => {}); // settings that are still open
     $('link-close').focus();
   } catch (e) {
     show('start');
