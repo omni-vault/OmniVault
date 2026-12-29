@@ -1,11 +1,14 @@
 # OmniVault Privacy Policy
 
-*Last updated: December 21, 2026*
+*Last updated: December 29, 2026*
 
-OmniVault is a browser extension that shows the entries of the password managers you connect in one interface. This
-policy explains what data OmniVault handles, where it is kept and where it is sent. It applies to the OmniVault
-extension for Chrome, Firefox and other Chromium-based browsers, and to the optional local helper in the
-[`native/`](native/) folder of this repository.
+OmniVault shows the entries of the password managers you connect in one interface. This policy explains what data
+OmniVault handles, where it is kept and where it is sent. It applies to the OmniVault extension for Chrome, Firefox and
+other Chromium-based browsers, to the optional local helper in the [`native/`](native/) folder of this repository, and to
+the [OmniVault desktop app](https://github.com/omni-vault/OmniVault-Desktop).
+
+The extension and the app are separate programs. The section [Desktop app](#desktop-app) describes the app. The other
+sections about data, storage, websites and permissions describe the extension and its helper.
 
 ## In short
 
@@ -15,6 +18,8 @@ extension for Chrome, Firefox and other Chromium-based browsers, and to the opti
   computer** that you install and register yourself.
 - Nothing is sold or shared with third parties.
 - Master passwords are never stored. Decrypted keys and sign-in tokens are kept only in the browser's session memory.
+- The desktop app also keeps them in memory only, unless you turn on Windows Hello *Also after a restart*. It keeps
+  offline copies of Bitwarden accounts on your disk, with the contents of the entries encrypted.
 - Firefox asks you at installation to agree to the transfer of **authentication information, personal information
   (identities) and payment information (cards)**. These are the categories OmniVault sends – encrypted where the
   password manager encrypts them – to the servers you add; nothing goes to the OmniVault project.
@@ -210,10 +215,88 @@ your security key or passkey to sign the server's challenge; the signed answer (
 works for this one sign-in) goes to OmniVault's background and from there to your server, nowhere else. It uses the
 access to your server that the account already has; no further permission is needed or requested.
 
+## Desktop app
+
+The app follows the same principles: no OmniVault servers, no telemetry, no advertising, no crash reports. It talks to
+the password managers you add, to programs on your computer and, only if you start the check, to Have I Been Pwned.
+
+### Where the app sends data
+
+| Destination | When | What is sent |
+|---|---|---|
+| The **Bitwarden-compatible server** of an account you add | When you sign in, sync (every 10 minutes unless you change it), edit, share or delete entries and attachments, and when you use Sends or emergency access | The same as from the extension, but with the client type `desktop`, your operating system (Windows, macOS or Linux) as the device type, the device name "OmniVault Desktop" and a random device identifier of its own |
+| **Duo** and your **organization's sign-in page** (SSO) | Only if your account uses them | Duo opens in a window of its own, which has no access to the app and keeps no cookies. The SSO page opens in your browser, and the answer comes back to the app on a port of your own computer |
+| **Azure Blob Storage** (`*.blob.core.windows.net`) | Only for attachments and file Sends of a `bitwarden.com` or `bitwarden.eu` account | The encrypted file |
+| The **Passbolt, HashiCorp Vault, OpenBao or Psono server** of an account you add | When you sign in, sync, open, edit, share or delete entries | The same kinds of data as from the extension. Private keys, passphrases and Psono passwords are not sent |
+| **Programs on your computer** (`gpg`, `git`, `op`, `lpass`, `dcli`) | Only if you add a pass, gopass, 1Password, LastPass or Dashlane account | Requests to list, read, create, change or delete entries. The programs talk to their own services under their own privacy policies. For a password store under git, the app records changes locally and pushes nothing |
+| **Have I Been Pwned** (`api.pwnedpasswords.com`) | Only when you start the check for known breaches | For each password, the first 5 characters of its SHA-1 hash, and the program name "OmniVault-Desktop". No passwords, usernames or websites |
+| The **OmniVault extension** in a browser you connected | When the extension asks | Whether the app is locked, and the app's version. After you confirm it in a window of the app: the user name and password of one login. Until the app is locked, the same address then gets the same login without another question |
+
+Every server you connect to sees your IP address, as with any connection.
+
+KeePass files are opened on your computer and sent nowhere. Before the first change after opening a file, the app keeps the
+previous version next to it, with `.bak` at the end of the name and encrypted like the file itself. If the file is in a folder that another program
+synchronizes, that program handles it under its own terms.
+
+The app shows its window with a component of your operating system: WebKitGTK on Linux and Microsoft Edge WebView2 on
+Windows. Microsoft describes in
+[Data and privacy in WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/data-privacy) which data
+that component may collect. OmniVault has no part in this.
+
+### What the app stores on your computer
+
+The app keeps its files in `%APPDATA%\OmniVault` (Windows) or `~/.config/omnivault` (Linux):
+
+- **Accounts:** kind, name, color, server address, your e-mail address or user name, and what is needed to find the account
+  again, such as the path of a file, key file or program, an organization identifier for SSO, the client ID of an API key,
+  and the server key of a Passbolt or Psono account. No passwords and no private keys.
+- **Offline copies** of Bitwarden-compatible accounts, so that you can read them without a connection. The contents of the
+  entries are encrypted as on the server, and your master password opens them. Your e-mail address, the name in your
+  profile, the names of your organizations, IDs and dates are readable in these files. In the settings you can have copies
+  deleted that were not renewed for some days; removing the account deletes its copy.
+- **Your settings**, a random device identifier, and favorites for accounts whose password manager has none (entry IDs
+  only).
+- **Answers to security questions:** servers you allowed without encryption, key derivation settings, paths and checksums of
+  external programs, and the IDs and key fingerprints of people you share Passbolt entries with.
+- **Mirror rules:** accounts, folders and IDs of copied entries, a revision date or hash of each, and the result of the last
+  run, which can include entry names in error messages.
+- **Auto-type:** the paths of programs you confirmed, with a hash of the entry's ID.
+- **Connected browsers:** a name, the times of connecting and of last use, the accounts you allowed, and the key of the
+  connection, encrypted with the keys of your Bitwarden-compatible accounts. To let browsers find the app, a small file with
+  the app's path is registered with each browser you set up.
+- **PIN (if you set one):** a key pair whose private part is encrypted with a key derived from the PIN. The PIN is not stored.
+- **Windows Hello (if you set it up):** a key pair whose private part is encrypted with a key that only Windows Hello can
+  produce. The key of Windows Hello itself stays in Windows, in the TPM security chip where Windows uses one. Your face, your
+  fingerprint and your Windows Hello PIN never reach OmniVault.
+- **Windows Hello also after a restart (off by default):** the open sessions, that is keys and sign-in tokens, encrypted with a
+  key behind Windows Hello. KeePass and Passbolt accounts are left out. Turning the option off, or *Use the master password*
+  on the lock screen, deletes the file.
+
+The component that shows the window also keeps the width of the columns and the options of the password generator in a
+folder of its own.
+
+Decrypted entries, keys, sign-in tokens and the last generated passwords are kept in memory only, apart from the option
+above. Locking discards them. With a PIN or Windows Hello, a sealed copy of the sessions stays in memory until you close the
+app. The app writes no log files.
+
+### Clipboard, auto-type and files in the app
+
+- **Clipboard:** what you copy is cleared after the time you set (30 seconds by default) and when the app locks. To clear only
+  its own text, the app then compares it with what is on the clipboard. The text is marked so that Windows and Linux clipboard
+  managers do not keep it, which programs can ignore. The app reads a picture from the clipboard only when you ask it to read
+  a QR code from there.
+- **Auto-type:** the app looks at the program and the title of the window that was active before it, to show you where it would
+  type. The title is not stored. What it types goes to that window.
+- **Files:** exports and attachments are saved in your Downloads folder. Both are readable for anyone who can
+  open the file unless you protect an export with a password. Some external programs hand over attachments only as a file; the
+  app then uses a private temporary folder and deletes it right away.
+
 ## Your choices
 
 - Lock all accounts at any time with the lock button; remove an account to delete its stored settings and keys.
 - Removing OmniVault from your browser deletes everything it stored.
+- Removing an account in the desktop app deletes its settings and its offline copy. The app's other files stay until you delete
+  the folder named under [What the app stores on your computer](#what-the-app-stores-on-your-computer).
 - The local helper is removed with `python3 install.py --uninstall` (see [native/README.md](native/README.md)).
 - Your data in Bitwarden, Passbolt and the other password managers is managed through those services.
 
