@@ -66,7 +66,7 @@ npm run test:psono        # sets up a local Psono server (PostgreSQL, port PS_PO
 npm run test:inline       # button in the login field, "Save login?", filling cards
 npm run test:security     # safeguards: list embedded or covered by a page, re-prompt, http pages and servers, export,
                           # what is left after locking (the pure logic is in test/security.test.js)
-npm run test:app-link     # pairing with the desktop app (simulated): code, refusals, state, locking, a program without the key
+npm run test:app-link     # pairing with the desktop app (simulated): code, refusals, state, locking, logins from the app, a program without the key
 npm run test:frames       # filling in embedded frames (two origins): question per pair of sites, note in the page,
                           # hidden frames, same-origin frames, list in the frame, "Save login?" from a frame, cards
 npm run test:i18n         # languages: browser language, language picker, every view in every language + pseudo-locale
@@ -389,6 +389,9 @@ vendor/              OpenPGP.js, argon2id, Argon2 reference, @noble/ciphers, @no
 - Passbolt: the private key is stored passphrase-protected in `storage.local` (as in the official extension);
   the server key is remembered on the first login; if it changes, sign-in is aborted. When editing and
   sharing, secrets are encrypted with the public keys that the server names for the readers.
+- Logins from the desktop app (`src/lib/desktop.js`, `fillFromApp` in `src/background/index.js`): the app decides whether
+  a login fits and its user confirms there; the extension only names the addresses of the page and of the login frame.
+  The answer is filled only if tab and frame still have these origins; leaving the site or closing the tab ends the question.
 - CLI providers: secrets are passed to the programs via stdin, never on the command line (exception: editing in
   Proton Pass, see native/README.md).
 

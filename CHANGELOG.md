@@ -15,8 +15,12 @@
 - **Connect with the desktop app** (Settings → Desktop app): both sides show a six-digit code that you compare and
   confirm once. After that the extension shows whether the app is locked, and can open and lock it. The app reports by
   itself when it is unlocked or locked. Everything between
-  the two is end-to-end encrypted, and a program that only poses as the app is refused. Passwords are not exchanged
-  yet, and the extension keeps working without the app.
+  the two is end-to-end encrypted, and a program that only poses as the app is refused. The extension keeps working
+  without the app.
+- **Fill in logins from the desktop app:** *Login from app …* above the item list, the last entry of the list in a login
+  field, and the keyboard shortcut or the context menu when no login in the extension fits. You choose and confirm the
+  login in a window of the app, which shows the address and warns when it does not belong to the item. Until then the
+  extension learns nothing about what the app holds. One-time codes and passkeys from the app are not part of this yet.
 
 ### Security
 - **Entries with "master password re-prompt" ask for it** before OmniVault shows, copies, fills or edits them.
