@@ -117,6 +117,13 @@ try {
   await shows('zeigt sich erst nach dem Entsperren', 'after a start the app cannot prove itself yet');
   set({ mode: 'open', locked: false });
   await shows('ist entsperrt', 'and reports when it can');
+  // a helper of an older version: the open question cannot be ended, but nothing may hang because of it
+  set({ mode: 'old' });
+  await popup.waitForTimeout(300);
+  await popup.click('#desktop-lock');
+  check(await popup.waitForFunction(() => !document.querySelector('#desktop-lock'), null, { timeout: 8000 }).then(() => true, () => false) && state().locked === true, 'an old helper does not stop the next question');
+  set({ mode: 'open', locked: false });
+  await settings();
   await popup.click('#desktop-show');
   await popup.waitForTimeout(700);
   check(state().shown === 1, 'the app was asked to show its window');
@@ -163,9 +170,17 @@ try {
   set({ login: 'no' });
   check(await until(notice) && await values() === ' ', 'refused in the app: a note, nothing filled');
 
+  set({ mode: 'old' });
   await site.goto(`${SITE}/login`);
   await msg('desktopFill', { tabId });
   await question(4);
+  await win.click('#app-cancel');
+  check(await win.waitForSelector('#app-fill', { timeout: 1000 }).then(() => true, () => false), 'cancelling works at once, even with an old helper');
+  await popup.waitForTimeout(2500);
+  set({ mode: 'open', ended: 3 });
+  await site.goto(`${SITE}/login`);
+  await msg('desktopFill', { tabId });
+  await question(5);
   await site.goto(SITE.replace('localhost', '127.0.0.1') + '/login');
   check(await until(() => state().ended === 4), 'the tab went to another site: the question ends');
   await popup.waitForTimeout(300);
@@ -173,7 +188,7 @@ try {
 
   await site.goto(`${SITE}/framed`);
   await msg('desktopFill', { tabId });
-  q = await question(5);
+  q = await question(6);
   check(q.url === `${SITE}/framed` && q.frame === `${SITE.replace('localhost', '127.0.0.1')}/login`, 'embedded form: the app gets both addresses');
   set({ login: { username: 'bert', password: 'rahmen' } });
   const inner = site.frames().find((f) => f.url().includes('127.0.0.1'));
@@ -181,7 +196,7 @@ try {
 
   await site.goto(`${SITE}/empty`);
   await msg('desktopFill', { tabId });
-  check(await until(notice) && asked().length === 5, 'no login form: the app is not asked');
+  check(await until(notice) && asked().length === 6, 'no login form: the app is not asked');
 
   await msg('setSettings', { patch: { inlineMenu: true, offerSave: true } });
   await site.goto(`${SITE}/login`);
@@ -194,7 +209,7 @@ try {
   await menu().waitForSelector('.row.app:not([disabled])');
   await site.screenshot({ path: join(shots, 'app-link-inline.png') });
   await menu().click('.row.app');
-  q = await question(6);
+  q = await question(7);
   check(q.url === `${SITE}/login` && !q.choose, 'the list in the login field asks the app');
   set({ login: { username: 'carla', password: 'aus-der-liste' } });
   check(await until(async () => await values() === 'carla aus-der-liste'), 'and fills the login');
@@ -203,9 +218,9 @@ try {
   await site.goto(`${SITE}/login`);
   await msg('desktopFill', { tabId });
   await popup.waitForTimeout(500);
-  check(asked().length === 6, 'app not unlocked yet: it waits');
+  check(asked().length === 7, 'app not unlocked yet: it waits');
   set({ mode: 'open', locked: false });
-  await question(7);
+  await question(8);
   set({ login: { username: 'dora', password: 'nach-dem-entsperren' } });
   check(await until(async () => await values() === 'dora nach-dem-entsperren'), 'and fills after unlocking');
   await win.close();

@@ -114,7 +114,7 @@ process.stdin.on('data', (chunk) => {
     const end = 4 + buffer.readUInt32LE(0);
     const m = JSON.parse(buffer.subarray(4, end));
     buffer = buffer.subarray(end);
-    waiting = false;
+    if (state().mode !== 'old') waiting = false; // an old helper forwards nothing while a question waits
     queue = queue.then(() => handle(m)).catch(() => no('refused')).then((r) => {
       const out = Buffer.from(JSON.stringify(r));
       const size = Buffer.alloc(4);
