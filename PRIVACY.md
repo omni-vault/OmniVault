@@ -156,7 +156,8 @@ the next sync or lock) only when you open, copy or fill it, or a tool you start 
 When you copy a user name, password or code, OmniVault puts it on your system clipboard and clears the clipboard
 again after the time you set (30 seconds by default; you can turn this off), and at once when all accounts are locked. If you turn on "Copy the verification
 code (TOTP) after filling in a login", OmniVault also puts the current one-time code of a login on the clipboard right
-after filling it in, and clears it in the same way. OmniVault never reads your clipboard.
+after filling it in, and clears it in the same way. With "Turn off copying to the clipboard", OmniVault puts nothing
+on the clipboard at all. OmniVault never reads your clipboard.
 
 ## Screenshots of the current page
 

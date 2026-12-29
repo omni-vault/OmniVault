@@ -242,8 +242,17 @@ export function badge(short, hue, title) {
   return el('span', { className: 'badge', vars: { '--acc-h': hue }, title, 'aria-label': title ? t('Konto: {name}', { name: title }) : null }, short);
 }
 
+/**
+ * Setting "turn off copying": the window hides its copy buttons and lets no text be selected (class `no-copy`), and
+ * neither the keyboard nor dragging takes a text out of it.
+ */
+export const setCopyOff = (off) => document.documentElement.classList.toggle('no-copy', !!off);
+export const copyOff = () => document.documentElement.classList.contains('no-copy');
+for (const ev of ['copy', 'cut', 'dragstart']) document.addEventListener(ev, (e) => { if (copyOff()) e.preventDefault(); }, true);
+
 /** Copy to clipboard; the background clears it again after the configured delay. */
 export async function copy(text, label) {
+  if (copyOff()) return toast(t('Kopieren ist in den Einstellungen ausgeschaltet'));
   if (!text) return toast(t('Leer'));
   await navigator.clipboard.writeText(text);
   const { clipboardSeconds } = await call('settings');
@@ -256,6 +265,6 @@ const TYPE_SOURCE = { login: mark('Login'), note: mark('Notiz'), card: mark('Kar
 export const TYPE_LABEL = new Proxy(TYPE_SOURCE, { get: (o, k) => (typeof o[k] === 'string' ? t(o[k]) : o[k]) });
 /** Borderless icon button; `label` is its tooltip and accessible name (attrs may override either). */
 export const iconButton = (name, label, attrs = {}) =>
-  el('button', { type: 'button', className: 'icon', title: label, 'aria-label': label, ...attrs }, icon(name));
+  el('button', { type: 'button', className: name === 'copy' ? 'icon copies' : 'icon', title: label, 'aria-label': label, ...attrs }, icon(name));
 
 export { language as uiLanguage, t, tn, tx } from '../i18n/index.js';

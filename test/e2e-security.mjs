@@ -19,6 +19,7 @@ const PLAIN_SERVER = 'http://vault.example.com:8861';
 
 const ext = await extensionCopy({ hosts: ['http://*.example.com/*'] });
 const { ctx, extId } = await launch(chromium, ext, { args: ['--host-resolver-rules=MAP *.example.com 127.0.0.1', '--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable', '--no-proxy-server'] });
+await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
 let failures = 0;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) failures++; };
 const frameOf = (page, file) => page.frames().find((f) => f.url().endsWith(`/${file}`));
@@ -145,6 +146,30 @@ try {
   check(warned.insecure === PLAIN && await shop.inputValue('#p') === '', 'https login on an http page: asks first');
   await msg('fill', { accountId, itemId: shopId, tabId, allowHttp: PLAIN });
   check(await shop.inputValue('#p') === 'shop-pw', 'filled after confirming');
+
+  /* ---------- copying turned off ---------- */
+  await popup.bringToFront();
+  await msg('sync', { id: accountId });
+  await popup.reload();
+  await popup.waitForSelector('.item');
+  const visibleCopies = () => popup.evaluate(() => [...document.querySelectorAll('.copies')].filter((x) => x.offsetParent).length);
+  check(await visibleCopies() > 0, 'copy buttons by default');
+  await popup.evaluate(() => navigator.clipboard.writeText('before'));
+  await popup.evaluate(() => chrome.runtime.sendMessage({ type: 'setSettings', patch: { noCopy: true } }));
+  await popup.reload();
+  await popup.waitForSelector('.item');
+  check(await visibleCopies() === 0, 'copying turned off: no copy buttons');
+  await popup.click('.item:has-text("Plain shop")');
+  await popup.waitForSelector('#view-item:not([hidden])');
+  check(await visibleCopies() === 0, 'none in the entry either');
+  const taken = await popup.evaluate(() => {
+    const r = document.createRange(); r.selectNodeContents(document.querySelector('#view-item'));
+    getSelection().removeAllRanges(); getSelection().addRange(r);
+    return document.execCommand('copy');
+  });
+  await popup.keyboard.press('Control+c');
+  check(await popup.evaluate(() => navigator.clipboard.readText()) === 'before', `selecting and Ctrl+C copy nothing (${taken})`);
+  await msg('setSettings', { patch: { noCopy: false } });
 
   /* ---------- export ---------- */
   check(!(await raw('exportItems', { accountIds: [accountId], format: 'json' })).ok, 'export without the master password refused');

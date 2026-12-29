@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS = {
   maxSessionHours: 0, // 0 = no limit; otherwise the master password is needed again after this time, whatever happens
   lockOnSystemLock: true, // lock when the OS screen locks (idle API)
   clipboardSeconds: 30, // 0 = do not clear
+  noCopy: false, // nothing may be copied from OmniVault to the clipboard
   actionOpens: 'popup', // 'popup' | 'sidebar': what a click on the toolbar icon opens
   autoSyncMinutes: 0, // 0 = off; otherwise unlocked accounts are re-synced in the background
   inlineMenu: false, // OmniVault button in login fields (needs access to websites)
@@ -56,6 +57,7 @@ async function applySettings(patch) {
   next.offerSave = !!next.offerSave;
   next.passkeys = !!next.passkeys;
   next.copyTotpAfterFill = !!next.copyTotpAfterFill;
+  next.noCopy = !!next.noCopy;
   next.generator = normalizeGenerator(next.generator);
   if (next.language !== 'auto' && next.language !== PSEUDO && !LANGUAGES.some((l) => l.code === next.language)) next.language = 'auto';
   await ext.storage.local.set({ settings: next });
