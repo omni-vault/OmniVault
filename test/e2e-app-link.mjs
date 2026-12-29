@@ -106,6 +106,13 @@ try {
   await shows('zeigt sich erst nach dem Entsperren', 'after a start the app cannot prove itself yet');
   set({ mode: 'open', locked: false });
   await shows('ist entsperrt', 'and reports when it can');
+  // a helper of an older version: the open question cannot be ended, but nothing may hang because of it
+  set({ mode: 'old' });
+  await popup.waitForTimeout(300);
+  await popup.click('#desktop-lock');
+  check(await popup.waitForFunction(() => !document.querySelector('#desktop-lock'), null, { timeout: 8000 }).then(() => true, () => false) && state().locked === true, 'an old helper does not stop the next question');
+  set({ mode: 'open', locked: false });
+  await settings();
   await popup.click('#desktop-show');
   await popup.waitForTimeout(700);
   check(state().shown === 1, 'the app was asked to show its window');

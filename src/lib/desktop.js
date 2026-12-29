@@ -13,6 +13,12 @@ const HOST = 'org.omnivault.desktop';
 const te = new TextEncoder();
 const EMPTY = new Uint8Array();
 
+/** How long the helper and the app may take for an answer that does not need the user. */
+const LIMIT = 10_000;
+const CLOSE_LIMIT = 2000;
+/** The last helper did not even react to the end of a question. */
+let silent = false;
+
 const fail = (message, reason) => Object.assign(new Error(message), { code: reason });
 
 function reason(error) {
@@ -23,7 +29,8 @@ function reason(error) {
     case 'busy': return t('Die Desktop-App verbindet gerade einen anderen Browser.');
     case 'declined': return t('In der Desktop-App wurde nicht bestätigt.');
     case 'not-paired': return t('Die Desktop-App kennt diesen Browser nicht mehr. Trenne die Verbindung hier und verbinde neu.');
-    case 'in-use': return t('Diese Verbindung wird schon von einem anderen Browser benutzt.');
+    case 'silent': return t('Das Hilfsprogramm der Desktop-App antwortet nicht, vielleicht ist es veraltet. Beende OmniVault auf dem Computer, starte die neueste Version und danach den Browser neu.');
+    case 'in-use': return silent ? reason('silent') : t('Diese Verbindung wird schon von einem anderen Browser benutzt.');
     default: return t('Die Verbindung zur Desktop-App ist fehlgeschlagen.');
   }
 }
@@ -41,14 +48,29 @@ class Host {
     });
   }
 
-  async ask(message) {
+  /** `limit` 0: the answer needs the user or a change, so it can take any time. */
+  async ask(message, limit = LIMIT) {
     if (this.gone) throw fail(reason('missing'), 'missing');
-    const r = await new Promise((resolve, reject) => { this.waiting.push({ resolve, reject }); this.port.postMessage(message); });
+    let timer;
+    const r = await new Promise((resolve, reject) => {
+      if (limit) timer = setTimeout(() => reject(fail(reason('silent'), 'silent')), limit);
+      this.waiting.push({ resolve, reject });
+      this.port.postMessage(message);
+    }).finally(() => clearTimeout(timer));
     if (r?.ok !== true) throw fail(reason(r?.error), r?.error);
     return r;
   }
 
-  end() { this.port.disconnect(); }
+  /** Ends the open connection, also in the middle of a question. A host that does not react must not stop the next one. */
+  close() {
+    this.closed ??= this.ask({ op: 'close' }, CLOSE_LIMIT).then(() => { silent = false; }, (e) => { silent = e.code === 'silent'; });
+    return this.closed;
+  }
+
+  end() {
+    this.port.disconnect();
+    for (const w of this.waiting.splice(0)) w.reject(fail(reason('refused'), 'refused')); // no event for the own end
+  }
 }
 
 async function withHost(work) {
@@ -101,7 +123,7 @@ async function browserName() {
 export function pair(confirm) {
   return withHost(async (host) => {
     const hs = await startPairing();
-    const step = async (name, bytes, more) => fromB64((await host.ask({ op: 'pair', step: name, d: b64(bytes), ...more })).d);
+    const step = async (name, bytes, more) => fromB64((await host.ask({ op: 'pair', step: name, d: b64(bytes), ...more }, name === 'reveal' ? 0 : LIMIT)).d);
     const channel = await hs.finish(await step('start', await hs.first(), { name: await browserName() }));
     const own = crypto.getRandomValues(new Uint8Array(32));
     const app = await channel.open(await step('commit', await channel.seal(await commitment(hs.hash, own))));
@@ -141,10 +163,10 @@ function inTurn(work) {
 /** Opens the encrypted channel; returns a function that asks one question. */
 async function connect(host, link, more) {
   const hs = await startLink(link.id, link.key);
-  const { d } = await host.ask({ op: 'open', id: b64(link.id), d: b64(await hs.first()), ...more });
+  const { d } = await host.ask({ op: 'open', id: b64(link.id), d: b64(await hs.first()), ...more }, more ? 0 : LIMIT);
   const channel = await hs.finish(fromB64(d));
-  return async (question) => {
-    const r = await host.ask({ op: 'msg', d: b64(await channel.seal(te.encode(JSON.stringify(question)))) });
+  return async (question, limit) => {
+    const r = await host.ask({ op: 'msg', d: b64(await channel.seal(te.encode(JSON.stringify(question)))) }, limit);
     return JSON.parse(new TextDecoder().decode(await channel.open(fromB64(r.d))));
   };
 }
@@ -155,7 +177,7 @@ async function ask(op) {
   try {
     return await inTurn(async (host, link) => {
       const answer = await (await connect(host, link))({ op });
-      await host.ask({ op: 'close' });
+      await host.close();
       return answer;
     });
   } finally {
@@ -188,19 +210,23 @@ function nextState(last) {
   return inTurn(async (host, link) => {
     const stop = () => { if (urgent || again || !watchers.size) throw fail('', 'stopped'); };
     stop();
-    let closed;
-    release = () => { closed ??= host.ask({ op: 'close' }).catch(() => {}); };
-    try {
-      const question = await connect(host, link, last.sure ? {} : { wait: true });
+    // the end counts even if the host stays silent
+    const ended = new Promise((resolve) => { release = () => { host.close().then(resolve); }; });
+    const work = async () => {
+      const question = await connect(host, link, last.sure ? undefined : { wait: true });
       stop();
-      return proven(await question(last.sure ? { op: 'wait', locked: last.locked } : { op: 'status' }));
+      return proven(await question(last.sure ? { op: 'wait', locked: last.locked } : { op: 'status' }, last.sure ? 0 : LIMIT));
+    };
+    const answer = work();
+    answer.catch(() => {});
+    try {
+      return await Promise.race([answer, ended.then(() => { throw fail('', 'stopped'); })]);
     } catch (e) {
       stop();
       throw e;
     } finally {
-      release();
       release = () => {};
-      await closed; // the app has to be done with this connection before the next one
+      await host.close(); // the app has to be done with this connection before the next one
     }
   });
 }
@@ -245,4 +271,4 @@ export async function refresh() {
 
 export const lockApp = () => ask('lock');
 /** Brings the app's window to the front and starts the app if needed. Unlocking happens only there. */
-export const showApp = () => withHost((host) => host.ask({ op: 'show' }));
+export const showApp = () => withHost((host) => host.ask({ op: 'show' }, 25_000));
