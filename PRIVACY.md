@@ -218,7 +218,8 @@ access to your server that the account already has; no further permission is nee
 ## Desktop app
 
 The app follows the same principles: no OmniVault servers, no telemetry, no advertising, no crash reports. It talks to
-the password managers you add, to programs on your computer and, only if you start the check, to Have I Been Pwned.
+the password managers you add, to programs on your computer and, only if you start the check, to Have I Been Pwned. If you
+let it look for updates, it also asks GitHub.
 
 ### Where the app sends data
 
@@ -230,9 +231,15 @@ the password managers you add, to programs on your computer and, only if you sta
 | The **Passbolt, HashiCorp Vault, OpenBao or Psono server** of an account you add | When you sign in, sync, open, edit, share or delete entries | The same kinds of data as from the extension. Private keys, passphrases and Psono passwords are not sent |
 | **Programs on your computer** (`gpg`, `git`, `op`, `lpass`, `dcli`) | Only if you add a pass, gopass, 1Password, LastPass or Dashlane account | Requests to list, read, create, change or delete entries. The programs talk to their own services under their own privacy policies. For a password store under git, the app records changes locally and pushes nothing |
 | **Have I Been Pwned** (`api.pwnedpasswords.com`) | Only when you start the check for known breaches | For each password, the first 5 characters of its SHA-1 hash, and the program name "OmniVault-Desktop". No passwords, usernames or websites |
+| **GitHub** (`github.com` and its file servers under `*.githubusercontent.com`) | Only if you let the app look for updates: shortly after each start, then once a day, or every hour after a failed attempt. Also when you click *Check now* or install an update | The program name "OmniVault-Desktop". When a new version is loaded, the name of its file shows the version and whether it is for Windows or Linux. No identifier and nothing about your accounts |
 | The **OmniVault extension** in a browser you connected | When the extension asks | Whether the app is locked, and the app's version. After you confirm it in a window of the app: the user name and password of one login. Until the app is locked, the same address then gets the same login without another question |
 
 Every server you connect to sees your IP address, as with any connection.
+
+**Updates:** at the first start the app asks how it should be updated. Nothing is preselected, and before you answer it does
+not contact GitHub for updates. *Automatically in the background* also loads new versions by itself; *Only tell me* loads one
+after you click. With *Do not look for updates* the app asks GitHub only when you click *Check now*. You can change this in the
+settings.
 
 KeePass files are opened on your computer and sent nowhere. Before the first change after opening a file, the app keeps the
 previous version next to it, with `.bak` at the end of the name and encrypted like the file itself. If the file is in a folder that another program
@@ -256,6 +263,8 @@ The app keeps its files in `%APPDATA%\OmniVault` (Windows) or `~/.config/omnivau
   deleted that were not renewed for some days; removing the account deletes its copy.
 - **Your settings**, a random device identifier, and favorites for accounts whose password manager has none (entry IDs
   only).
+- **Updates:** your choice, the time of the last successful check, the newest version seen, and a loaded update until it is
+  installed.
 - **Answers to security questions:** servers you allowed without encryption, key derivation settings, paths and checksums of
   external programs, and the IDs and key fingerprints of people you share Passbolt entries with.
 - **Mirror rules:** accounts, folders and IDs of copied entries, a revision date or hash of each, and the result of the last
@@ -297,6 +306,7 @@ app. The app writes no log files.
 - Removing OmniVault from your browser deletes everything it stored.
 - Removing an account in the desktop app deletes its settings and its offline copy. The app's other files stay until you delete
   the folder named under [What the app stores on your computer](#what-the-app-stores-on-your-computer).
+- Choose in the desktop app's settings whether it looks for updates.
 - The local helper is removed with `python3 install.py --uninstall` (see [native/README.md](native/README.md)).
 - Your data in Bitwarden, Passbolt and the other password managers is managed through those services.
 
