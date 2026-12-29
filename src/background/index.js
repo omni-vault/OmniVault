@@ -10,7 +10,8 @@ import { downgradesToHttp, isLocalHost, matchesUrl } from '../lib/match.js';
 import { totp } from '../lib/totp.js';
 import { describeProviders, getProvider, registry } from '../providers/registry.js';
 import * as store from './accounts.js';
-import { fillBestInTab, fillFrame, fillTab, forgetPairs, hostLabel, insertIntoFocused, loginFrames, rememberGenerated, showNotice, trustedPairs } from './autofill.js';
+import { fillBestInTab, fillFrame, fillTab, forgetPairs, hostLabel, insertIntoFocused, loginFrames, probeFrames, rememberGenerated, showNotice, trustedPairs } from './autofill.js';
+import { loginCandidates } from '../lib/frames.js';
 import { applyLocalFavorites, forgetLocalFavorites, writer } from './favorites.js';
 import { clearClipboardNow, handleAlarm as clipboardAlarm, scheduleClipboardClear, writeClipboard } from './clipboard.js';
 import { getSettings, setSettings } from './settings.js';
@@ -604,6 +605,7 @@ const contentHandlers = {
     if (!s.offerSave || !password || !host || !/^https?:/.test(url) || isBlockedSite(s, url) || isBlockedSite(s, sender.tab.url)) return { show: false };
     const { neverSave = [] } = await ext.storage.local.get('neverSave');
     if (neverSave.includes(host)) return { show: false };
+    if (await isFromApp(sender.tab.id, username, password)) return { show: false };
     let target = null;
     for (const a of await store.listAccounts()) {
       const entry = await ensureSynced(a);
@@ -639,6 +641,71 @@ const contentHandlers = {
     return { show: !!(await pendingSave(sender.tab.id)) };
   },
 };
+
+/* ---------- logins from the desktop app ---------- */
+
+/** The question the user is answering in the app: { tabId, origin, stop }. */
+let appFill = null;
+const stopAppFill = () => appFill?.stop.abort();
+ext.tabs.onRemoved.addListener((id) => { if (appFill?.tabId === id) stopAppFill(); });
+ext.tabs.onUpdated.addListener((id, { url }) => { if (url && appFill?.tabId === id && originOf(url) !== appFill.origin) stopAppFill(); });
+
+const fingerprint = async (salt, username, password) => {
+  const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify([salt, username.toLowerCase(), password])));
+  return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, '0')).join('');
+};
+/** Remembers (RAM only, as a fingerprint) what the app gave for a tab, so that OmniVault does not offer to save it. */
+async function rememberFromApp(tabId, { username, password }) {
+  const { appLogins = {} } = await ext.storage.session.get('appLogins');
+  const fresh = Object.entries(appLogins).filter(([, l]) => Date.now() - l.at < 60 * 60_000);
+  const salt = crypto.randomUUID();
+  await ext.storage.session.set({ appLogins: { ...Object.fromEntries(fresh), [tabId]: { at: Date.now(), salt, print: await fingerprint(salt, username, password) } } });
+}
+async function isFromApp(tabId, username, password) {
+  const { appLogins = {} } = await ext.storage.session.get('appLogins');
+  const l = appLogins[tabId];
+  return !!l && l.print === await fingerprint(l.salt, username, password);
+}
+
+/**
+ * Fills a login from the paired desktop app into the tab: into `frame` (the list in a login field), otherwise into the
+ * best login form. The app gets the address of the page and of the form; whether they fit is decided there, and its
+ * user confirms. `choose`: let the user pick again, even if the app has a confirmed login for this address.
+ */
+async function fillFromApp(tabId, { frame = null, choose = false } = {}) {
+  const frames = await probeFrames(tabId);
+  const top = frames.find((f) => f.frameId === 0);
+  const target = frame ? frames.find((f) => f.frameId === frame.frameId && f.origin === frame.origin)
+    : loginCandidates(frames, () => true, { trusted: () => true }).candidates[0]?.frame;
+  if (!top || !target) throw new Error(t('Kein Anmeldeformular gefunden'));
+  stopAppFill();
+  const mine = { tabId, origin: top.origin, stop: new AbortController() };
+  appFill = mine;
+  // the service worker must not wait forever for an app that is never unlocked
+  const limit = setTimeout(() => mine.stop.abort(), 5 * 60_000);
+  let login;
+  try {
+    login = await desktop.requestLogin({ url: top.url, ...(target.frameId ? { frame: target.url } : {}), ...(choose ? { choose } : {}) }, mine.stop.signal);
+  } finally {
+    clearTimeout(limit);
+    if (appFill === mine) appFill = null;
+  }
+  if (mine.stop.signal.aborted) return;
+  if (!login) throw new Error(t('Die Desktop-App hat keinen Login ausgefüllt.'));
+  const now = await probeFrames(tabId);
+  if (now.find((f) => f.frameId === 0)?.origin !== top.origin) throw new Error(t('Das Formular hat inzwischen die Seite gewechselt.'));
+  await rememberFromApp(tabId, login);
+  // the app's window may still cover the page, and a covered frame counts as hidden
+  for (let n = 1; ; n++) {
+    try {
+      if (!await fillFrame(tabId, target, login)) throw new Error(t('Kein Anmeldeformular gefunden'));
+      return;
+    } catch (e) {
+      if (!target.frameId || n === 3) throw e;
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+}
 
 /* ---------- tools ---------- */
 
@@ -772,7 +839,7 @@ const handlers = {
     // passkeys only while the page waits for one (a conditional request: "username webauthn" fields)
     const offer = sender.tab && frame.frameId === 0 ? await passkeys.conditionalOffer(sender.tab.id) : null;
     const embeddedIn = frame.frameId !== 0 && topOrigin && topOrigin !== url ? new URL(topOrigin).host : null;
-    return { host: hostOf(url) ?? '', embeddedIn, items, passkeys: offer?.passkeys ?? [], requestId: offer?.requestId ?? null, locked: accounts.length > 0 && unlocked === 0 };
+    return { host: hostOf(url) ?? '', embeddedIn, items, passkeys: offer?.passkeys ?? [], requestId: offer?.requestId ?? null, locked: accounts.length > 0 && unlocked === 0, app: await desktop.isLinked().catch(() => false) };
   },
   async inlineFill({ accountId, itemId }, sender) {
     const frame = await inlineFrame(sender.tab);
@@ -782,6 +849,13 @@ const handlers = {
     const filled = await fillFrame(sender.tab.id, frame, item);
     await afterFill(sender.tab.id, item, filled, { frameId: frame.frameId });
     ext.tabs.sendMessage(sender.tab.id, { type: 'ov-inline-close' }).catch(() => {});
+  },
+
+  /** The same list: the login comes from the desktop app, where the user confirms it. */
+  async inlineApp(_msg, sender) {
+    const frame = await inlineFrame(sender.tab);
+    ext.tabs.sendMessage(sender.tab.id, { type: 'ov-inline-close' }).catch(() => {});
+    fillFromApp(sender.tab.id, { frame }).catch((e) => showNotice(sender.tab.id, e.message, frame.frameId));
   },
 
   // "save this login?" bar
@@ -1182,7 +1256,13 @@ const handlers = {
   },
   // the desktop app: a paired app can be asked for its state, locked and brought to the front
   desktopRefresh() { desktop.refresh().catch(() => {}); },
-  desktopLock: () => desktop.lockApp(),
+  desktopLock() { stopAppFill(); return desktop.lockApp(); },
+  /** Returns at once: the popup closes as soon as the app's window appears, so problems are shown in the page. */
+  async desktopFill({ tabId }) {
+    await assertSiteAllowed(tabId);
+    fillFromApp(tabId, { choose: true }).catch((e) => showNotice(tabId, e.message));
+  },
+  desktopCancel: () => stopAppFill(),
   desktopShow: () => desktop.showApp(),
   desktopUnlink: () => desktop.unlink(),
   /** Pairing in a window of its own: the popup would close as soon as the user looks at the code in the app. */
@@ -1468,6 +1548,10 @@ async function fillBestMatch(tab) {
   const r = await fillBestInTab(tab.id, bestMatch, async (ref) => { picked = (await openItem(ref.accountId, ref.itemId)).item; return picked; })
     .catch((e) => { if (e.code === 'reprompt') showNotice(tab.id, e.message); console.warn('OmniVault: filling failed', e); return null; });
   if (r) await afterFill(tab.id, picked, r.filled, { embedded: r.embedded });
+  // no login of its own for this page: the desktop app may have one
+  if (r && !picked && !r.confirm.length && !r.hidden.length && await desktop.isLinked().catch(() => false)) {
+    await fillFromApp(tab.id).catch((e) => showNotice(tab.id, e.message));
+  }
 }
 
 ext.commands?.onCommand.addListener(async (command, tab) => {

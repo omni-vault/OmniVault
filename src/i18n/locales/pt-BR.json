@@ -1378,6 +1378,19 @@
  "Entsperre zuerst die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“.": "Primeiro desbloqueie o aplicativo para computador e escolha “Conectar um navegador” em “Configurações → Navegadores”.",
  "Entsperre die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“. Klicke dann hier auf „Verbinden“. Der Browser fragt eventuell, ob OmniVault mit Programmen auf dem Computer sprechen darf.": "Desbloqueie o aplicativo para computador e escolha “Conectar um navegador” em “Configurações → Navegadores”. Depois clique aqui em “Conectar”. O navegador pode perguntar se o OmniVault pode se comunicar com programas do computador.",
  "Die Verbindung zur Desktop-App trennen? Entferne diesen Browser danach auch in der App unter „Einstellungen → Browser“.": "Desconectar do aplicativo para computador? Depois remova este navegador também no aplicativo em “Configurações → Navegadores”.",
- "Verbinde OmniVault im Browser mit der Desktop-App. Bisher zeigt es dann, ob die App gesperrt ist, und kann sie öffnen und sperren. Passwörter tauschen beide noch nicht aus.": "Conecte o OmniVault no navegador ao aplicativo para computador. Por enquanto, ele mostra se o aplicativo está bloqueado e pode abri-lo e bloqueá-lo. As senhas ainda não são trocadas.",
- "Das Hilfsprogramm der Desktop-App antwortet nicht, vielleicht ist es veraltet. Beende OmniVault auf dem Computer, starte die neueste Version und danach den Browser neu.": "O programa auxiliar do aplicativo para computador não responde; talvez esteja desatualizado. Feche o OmniVault no computador, abra a versão mais recente e depois reinicie o navegador."
+ "Die Desktop-App hat keinen Login ausgefüllt.": "O aplicativo para computador não preencheu nenhum login.",
+ "Login aus der Desktop-App …": "Login do aplicativo para computador …",
+ "Du bestätigst ihn dort in einem Fenster.": "Você confirma lá, em uma janela.",
+ "Bestätige in der Desktop-App.": "Confirme no aplicativo para computador.",
+ "Desktop-App läuft nicht": "O aplicativo para computador não está em execução",
+ "Desktop-App gesperrt": "Aplicativo para computador bloqueado",
+ "Desktop-App entsperrt": "Aplicativo para computador desbloqueado",
+ "Login aus App …": "Login do aplicativo …",
+ "Du wählst und bestätigst den Login in einem Fenster der Desktop-App. Vorher erfährt der Browser nichts über deine Einträge.": "Você escolhe e confirma o login em uma janela do aplicativo para computador. Antes disso, o navegador não sabe nada sobre seus itens.",
+ "In der App suchen": "Buscar no aplicativo",
+ "Verbinde OmniVault im Browser mit der Desktop-App. Dann kannst du Logins aus der App ausfüllen: Du wählst und bestätigst sie in einem Fenster der App, vorher erfährt der Browser nichts über deine Einträge. OmniVault zeigt außerdem, ob die App gesperrt ist, und kann sie sperren.": "Conecte o OmniVault no navegador ao aplicativo para computador. Assim você pode preencher logins do aplicativo: você os escolhe e confirma em uma janela do aplicativo, e antes disso o navegador não sabe nada sobre seus itens. O OmniVault também mostra se o aplicativo está bloqueado e pode bloqueá-lo.",
+ "Der Browser bekommt nur, was du in der App bestätigst. Dieselbe Adresse bekommt denselben Login danach ohne neue Rückfrage, bis die App gesperrt wird. Welche Konten dieser Browser benutzen darf, legst du in der App unter „Einstellungen → Browser“ fest.": "O navegador só recebe o que você confirma no aplicativo. Depois disso, o mesmo endereço recebe o mesmo login sem nova pergunta até o aplicativo ser bloqueado. No aplicativo, em “Configurações → Navegadores”, você escolhe quais contas este navegador pode usar.",
+ "Das Hilfsprogramm der Desktop-App antwortet nicht, vielleicht ist es veraltet. Beende OmniVault auf dem Computer, starte die neueste Version und danach den Browser neu.": "O programa auxiliar do aplicativo para computador não responde; talvez esteja desatualizado. Feche o OmniVault no computador, abra a versão mais recente e depois reinicie o navegador.",
+ "Desktop-App wird gefragt …": "Consultando o aplicativo para computador …",
+ "Verbunden. Die Desktop-App wird gefragt …": "Conectado. Consultando o aplicativo para computador …"
 }

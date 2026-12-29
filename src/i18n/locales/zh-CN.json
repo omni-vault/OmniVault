@@ -1329,6 +1329,19 @@
  "Entsperre zuerst die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“.": "请先解锁桌面应用，然后在“设置 → 浏览器”中选择“连接浏览器”。",
  "Entsperre die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“. Klicke dann hier auf „Verbinden“. Der Browser fragt eventuell, ob OmniVault mit Programmen auf dem Computer sprechen darf.": "请解锁桌面应用，并在“设置 → 浏览器”中选择“连接浏览器”。然后点击此处的“连接”。浏览器可能会询问是否允许 OmniVault 与电脑上的程序通信。",
  "Die Verbindung zur Desktop-App trennen? Entferne diesen Browser danach auch in der App unter „Einstellungen → Browser“.": "要与桌面应用断开连接吗？之后请在应用的“设置 → 浏览器”中也移除此浏览器。",
- "Verbinde OmniVault im Browser mit der Desktop-App. Bisher zeigt es dann, ob die App gesperrt ist, und kann sie öffnen und sperren. Passwörter tauschen beide noch nicht aus.": "将浏览器中的 OmniVault 与桌面应用连接。目前连接后可以显示应用是否已锁定，并可打开和锁定应用。两者尚不交换密码。",
- "Das Hilfsprogramm der Desktop-App antwortet nicht, vielleicht ist es veraltet. Beende OmniVault auf dem Computer, starte die neueste Version und danach den Browser neu.": "桌面应用的辅助程序没有响应，可能已过时。请退出电脑上的 OmniVault，启动最新版本，然后重新启动浏览器。"
+ "Die Desktop-App hat keinen Login ausgefüllt.": "桌面应用没有填充登录信息。",
+ "Login aus der Desktop-App …": "来自桌面应用的登录信息…",
+ "Du bestätigst ihn dort in einem Fenster.": "您将在应用的窗口中确认。",
+ "Bestätige in der Desktop-App.": "请在桌面应用中确认。",
+ "Desktop-App läuft nicht": "桌面应用未运行",
+ "Desktop-App gesperrt": "桌面应用已锁定",
+ "Desktop-App entsperrt": "桌面应用已解锁",
+ "Login aus App …": "从应用填充…",
+ "Du wählst und bestätigst den Login in einem Fenster der Desktop-App. Vorher erfährt der Browser nichts über deine Einträge.": "您在桌面应用的窗口中选择并确认登录信息。在此之前，浏览器对您的项目一无所知。",
+ "In der App suchen": "在应用中搜索",
+ "Verbinde OmniVault im Browser mit der Desktop-App. Dann kannst du Logins aus der App ausfüllen: Du wählst und bestätigst sie in einem Fenster der App, vorher erfährt der Browser nichts über deine Einträge. OmniVault zeigt außerdem, ob die App gesperrt ist, und kann sie sperren.": "将浏览器中的 OmniVault 与桌面应用连接。之后您可以填充应用中的登录信息：在应用的窗口中选择并确认，在此之前浏览器对您的项目一无所知。OmniVault 还会显示应用是否已锁定，并可将其锁定。",
+ "Der Browser bekommt nur, was du in der App bestätigst. Dieselbe Adresse bekommt denselben Login danach ohne neue Rückfrage, bis die App gesperrt wird. Welche Konten dieser Browser benutzen darf, legst du in der App unter „Einstellungen → Browser“ fest.": "浏览器只会获得您在应用中确认的内容。此后在应用锁定之前，同一地址会直接获得同一登录信息，不再询问。您可以在应用的“设置 → 浏览器”中选择此浏览器可以使用的账户。",
+ "Das Hilfsprogramm der Desktop-App antwortet nicht, vielleicht ist es veraltet. Beende OmniVault auf dem Computer, starte die neueste Version und danach den Browser neu.": "桌面应用的辅助程序没有响应，可能已过时。请退出电脑上的 OmniVault，启动最新版本，然后重新启动浏览器。",
+ "Desktop-App wird gefragt …": "正在询问桌面应用…",
+ "Verbunden. Die Desktop-App wird gefragt …": "已连接。正在询问桌面应用…"
 }

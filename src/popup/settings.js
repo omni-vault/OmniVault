@@ -252,12 +252,15 @@ function desktopSection() {
   } }, text);
   const draw = (s) => {
     const state = !s.linked ? null
+      : s.asking ? t('Bestätige in der Desktop-App.')
+      : s.checking ? t('Verbunden. Die Desktop-App wird gefragt …')
       : s.error ? s.error
         : !s.running ? t('Verbunden. Die Desktop-App läuft gerade nicht.')
           : !s.sure ? t('Die Desktop-App ist gesperrt. Ob es wirklich deine ist, zeigt sich erst nach dem Entsperren.')
             : s.locked ? t('Verbunden. Die Desktop-App ist gesperrt.') : t('Verbunden. Die Desktop-App ist entsperrt.');
     box.replaceChildren(
-      el('p', { className: 'hint', id: 'desktop-state', role: 'status' }, state ?? t('Verbinde OmniVault im Browser mit der Desktop-App. Bisher zeigt es dann, ob die App gesperrt ist, und kann sie öffnen und sperren. Passwörter tauschen beide noch nicht aus.')),
+      el('p', { className: 'hint', id: 'desktop-state', role: 'status' }, state ?? t('Verbinde OmniVault im Browser mit der Desktop-App. Dann kannst du Logins aus der App ausfüllen: Du wählst und bestätigst sie in einem Fenster der App, vorher erfährt der Browser nichts über deine Einträge. OmniVault zeigt außerdem, ob die App gesperrt ist, und kann sie sperren.')),
+      s.linked ? el('p', { className: 'hint' }, t('Der Browser bekommt nur, was du in der App bestätigst. Dieselbe Adresse bekommt denselben Login danach ohne neue Rückfrage, bis die App gesperrt wird. Welche Konten dieser Browser benutzen darf, legst du in der App unter „Einstellungen → Browser“ fest.')) : '',
       el('p', { className: 'row', style: { justifyContent: 'flex-start', marginTop: '0', flexWrap: 'wrap' } },
         s.linked ? [
           button('desktop-show', t('App öffnen'), () => call('desktopShow')),
@@ -267,7 +270,7 @@ function desktopSection() {
           }, ' danger-text'),
         ] : button('desktop-link', t('Mit App verbinden …'), () => call('openAppLink'))));
   };
-  draw({ linked: false });
+  // stays empty until it is known whether there is a connection
   const shown = () => box.isConnected && !box.closest('[hidden]');
   /** The app reports changes by itself for as long as the settings are visible. */
   const watch = () => {

@@ -17,13 +17,16 @@ const row = (title, sub, i, onclick) => {
   const b = document.createElement('button');
   b.type = 'button';
   b.className = 'row';
-  b.style.setProperty('--h', i.accountHue);
+  if (i) b.style.setProperty('--h', i.accountHue);
   const who = document.createElement('div');
   const name = document.createElement('strong'); name.textContent = title;
   const user = document.createElement('span'); user.textContent = sub;
   who.append(name, user);
-  const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = i.accountShort; badge.title = i.accountLabel;
-  b.append(who, badge);
+  b.append(who);
+  if (i) {
+    const badge = document.createElement('span'); badge.className = 'badge'; badge.textContent = i.accountShort; badge.title = i.accountLabel;
+    b.append(badge);
+  } else b.classList.add('app');
   b.disabled = true; // until the list has been visible for a moment, see guard.js
   b.addEventListener('click', async (e) => {
     try { assertDeliberate(e); await onclick(); } catch (x) { note(x.message); }
@@ -33,7 +36,7 @@ const row = (title, sub, i, onclick) => {
 
 try {
   await opened;
-  const { host, embeddedIn, items, locked, passkeys = [], requestId } = await call('inlineItems');
+  const { host, embeddedIn, items, locked, passkeys = [], requestId, app } = await call('inlineItems');
   document.getElementById('host').textContent = host;
   if (embeddedIn) {
     // an embedded login form: name the page around it, so it is clear whose form this is
@@ -45,14 +48,16 @@ try {
   const keys = passkeys.map((p) => row(p.userName || p.name, t('Passkey · {name}', { name: p.name }), p, () => call('passkeyChoose', {
     requestId, choice: { accountId: p.accountId, itemId: p.itemId, credentialId: p.credentialId },
   })));
+  const fromApp = app ? [row(t('Login aus der Desktop-App …'), t('Du bestätigst ihn dort in einem Fenster.'), null, () => call('inlineApp'))] : [];
   if (!items.length && !keys.length) note(locked ? t('OmniVault ist gesperrt. Zum Entsperren auf das OmniVault-Symbol in der Symbolleiste klicken.') : t('Keine Logins für diese Seite.'));
   else {
     list.replaceChildren(...keys, ...items.map((i) => row(i.name, i.username || t('(ohne Benutzername)'), i,
       () => call('inlineFill', { accountId: i.accountId, itemId: i.id }))));
-    await settled();
-    for (const b of list.querySelectorAll('button')) b.disabled = false;
-    if (!new URLSearchParams(location.search).has('auto')) list.querySelector('button')?.focus();
   }
+  list.append(...fromApp);
+  await settled();
+  for (const b of list.querySelectorAll('button')) b.disabled = false;
+  if (!new URLSearchParams(location.search).has('auto')) list.querySelector('button')?.focus();
 } catch (e) {
   note(e.message);
 }

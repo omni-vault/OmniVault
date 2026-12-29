@@ -4,6 +4,7 @@
 // Popup entry point: header actions, target tab, wiring of all views.
 import { ext } from '../lib/browser.js';
 import { initAccounts, openAccountForm, renderAccounts, resumeAccountStep, resumeLoginFlow } from './accounts.js';
+import { drawDesktopBar, initDesktopBar } from './desktop-bar.js';
 import { openItem } from './detail.js';
 import { openEditor } from './editor.js';
 import { openGenerator } from './generator.js';
@@ -145,7 +146,7 @@ hydrateIcons();
 initMenu();
 initAccounts();
 initList();
-onRefresh(() => { renderAccounts(); renderItems(); });
+onRefresh(() => { renderAccounts(); renderItems(); drawDesktopBar(); });
 
 $('#btn-new').addEventListener('click', (e) => openMenu(e.currentTarget, [
   ...(writableAccounts().length ? [
@@ -237,6 +238,7 @@ if (windowed) {
 
 (async () => {
   await updateTarget();
+  initDesktopBar();
   await refresh();
   $('#search').focus();
   const r = await takeResume();

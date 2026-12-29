@@ -16,6 +16,7 @@ body.menu { display: flex; flex-direction: column; }
   background: none; border: 0; border-top: 1px solid var(--border); padding: 7px 10px 7px 12px; cursor: pointer; box-shadow: inset 4px 0 0 hsl(var(--h) 65% 42%); }
 .row:first-child { border-top: 0; }
 .row:hover, .row:focus-visible { background: var(--soft); outline: none; }
+.row.app { box-shadow: inset 4px 0 0 var(--accent); }
 .row strong, .row span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row span { color: var(--muted); font-size: 12px; }
 .row .badge { display: inline-block; color: #fff; background: hsl(var(--h) 65% 42%); border-radius: 4px; font-size: 10px; font-weight: 700; padding: 1px 4px; }

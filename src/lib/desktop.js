@@ -18,6 +18,8 @@ const LIMIT = 10_000;
 const CLOSE_LIMIT = 2000;
 /** The last helper did not even react to the end of a question. */
 let silent = false;
+/** The last state that was reported. */
+let known;
 
 const fail = (message, reason) => Object.assign(new Error(message), { code: reason });
 
@@ -63,7 +65,10 @@ class Host {
 
   /** Ends the open connection, also in the middle of a question. A host that does not react must not stop the next one. */
   close() {
-    this.closed ??= this.ask({ op: 'close' }, CLOSE_LIMIT).then(() => { silent = false; }, (e) => { silent = e.code === 'silent'; });
+    this.closed ??= this.ask({ op: 'close' }, CLOSE_LIMIT).then(() => { silent = false; }, (e) => {
+      silent = e.code === 'silent';
+      if (silent) this.end(); // whoever still waits for an answer gets none
+    });
     return this.closed;
   }
 
@@ -105,7 +110,10 @@ function db(mode, work) {
 /** `{ id, key }` or undefined. The key cannot be exported, not even by OmniVault itself. */
 const stored = () => db('readonly', (s) => s.get('link'));
 export const isLinked = async () => !!(await stored());
-export const unlink = () => db('readwrite', (s) => s.delete('link'));
+export async function unlink() {
+  await db('readwrite', (s) => s.delete('link'));
+  known = undefined;
+}
 
 /* ---------- pairing ---------- */
 
@@ -185,6 +193,48 @@ async function ask(op) {
   }
 }
 
+/** Whether the user is deciding in the app at the moment. */
+let asking = false;
+const report = (state) => { known = state; for (const tell of watchers) tell({ ...state, asking }); };
+
+/**
+ * Asks for the login for a page: `{ url, frame, choose }`, where `frame` is the address of an embedded
+ * form and `choose` asks again even if the app has a confirmed login. The user picks and confirms it in a
+ * window of the app, so the answer can take minutes. Resolves to `{ username, password }`, or to null without telling
+ * why (refused, nothing there, too late, or ended by `signal`).
+ */
+export async function requestLogin(question, signal) {
+  urgent++;
+  release();
+  asking = true;
+  report(known ?? { linked: true, checking: true });
+  try {
+    const answer = inTurn(async (host, link) => {
+      const close = () => host.close();
+      if (signal.aborted) return null;
+      signal.addEventListener('abort', close);
+      try {
+        const send = await connect(host, link, { front: true, wait: true });
+        if (signal.aborted) return null;
+        const { ok, username, password } = await send({ op: 'fill', ...question }, 0);
+        return ok === true && !signal.aborted ? { username: String(username ?? ''), password: String(password ?? '') } : null;
+      } catch (e) {
+        if (signal.aborted) return null;
+        throw e;
+      } finally {
+        await host.close(); // the app has to be done with this connection before the next one
+      }
+    });
+    answer.catch(() => {});
+    // the end counts at once, whatever the app does
+    return await Promise.race([answer, new Promise((resolve) => { signal.addEventListener('abort', () => resolve(null)); })]);
+  } finally {
+    urgent--;
+    asking = false;
+    report(known ?? { linked: true, checking: true });
+  }
+}
+
 const proven = ({ locked, version }) => ({ linked: true, running: true, sure: true, locked: !!locked, version: String(version) });
 
 /**
@@ -194,7 +244,11 @@ const proven = ({ locked, version }) => ({ linked: true, running: true, sure: tr
 export async function status() {
   if (!await isLinked()) return { linked: false };
   try {
-    return proven(await ask('status'));
+    return proven(await ask('status').catch(async (e) => {
+      if (e.code !== 'in-use') throw e;
+      await new Promise((r) => setTimeout(r, 1500)); // the app may still be ending the connection from before a reload
+      return ask('status');
+    }));
   } catch (e) {
     if (e.code === 'locked') return { linked: true, running: true, sure: false, locked: true };
     if (e.code === 'core-not-running') return { linked: true, running: false };
@@ -238,6 +292,9 @@ let again = false;
 /** Reports the state to `tell` now and after every change, until the returned function is called. */
 export function watch(tell) {
   watchers.add(tell);
+  // what is certain already, because the app can take a while to answer: never "not connected" by mistake
+  if (known?.linked) tell({ ...known, asking });
+  else isLinked().then((linked) => { if (linked && !known?.linked) tell({ linked, checking: true, asking }); }).catch(() => {});
   refresh().catch(() => {});
   return () => { watchers.delete(tell); if (!watchers.size) release(); };
 }
@@ -254,7 +311,7 @@ export async function refresh() {
         again = false;
         state = await status();
       }
-      for (const tell of watchers) tell(state);
+      report(state);
       if (!state.running && !again) break;
       if (again) continue;
       try {

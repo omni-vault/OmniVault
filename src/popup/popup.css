@@ -217,6 +217,8 @@ fieldset.collections label { margin-bottom: 4px; }
   background: var(--panel); padding: 6px 8px; margin-bottom: 10px; font-size: 12px;
 }
 .banner button { flex-shrink: 0; }
+.banner.app { border-left-color: var(--accent); flex-wrap: wrap; justify-content: flex-start; }
+.banner.app span { flex: 1 1 120px; overflow-wrap: anywhere; }
 .banner.handoff { flex: none; margin: 8px 12px 0; }
 #target { margin: -4px 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
