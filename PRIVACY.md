@@ -261,18 +261,26 @@ The app keeps its files in `%APPDATA%\OmniVault` (Windows) or `~/.config/omnivau
   entries are encrypted as on the server, and your master password opens them. Your e-mail address, the name in your
   profile, the names of your organizations, IDs and dates are readable in these files. In the settings you can have copies
   deleted that were not renewed for some days; removing the account deletes its copy.
-- **Your settings**, a random device identifier, and favorites for accounts whose password manager has none (entry IDs
-  only).
+- **Protected settings**, encrypted and signed in the file `private.json`: your security settings, such as the auto-lock time,
+  clearing the clipboard and the check for known breaches, the server addresses you confirmed, the accounts each connected
+  browser may use, and the next three points.
+- **Answers to security questions** (protected): servers you allowed without encryption, key derivation settings, paths and
+  checksums of external programs, and the IDs and key fingerprints of people you share Passbolt entries with.
+- **Mirror rules** (protected): accounts, folders and IDs of copied entries, a revision date or hash of each, and the result
+  of the last run, which can include entry names in error messages.
+- **Auto-type** (protected): the paths of programs you confirmed, with a hash of the entry's ID.
+- **One entry in the keychain of your system** (Windows Credential Manager, or the keyring on Linux), named "OmniVault
+  settings": a key that can read the protected settings but not sign them. The key that signs is encrypted with the keys of
+  your Bitwarden-compatible accounts. If you have no such account, the keychain holds the signing key. If there is no usable
+  keychain either, the protected settings are not encrypted, and the app says so in its settings.
+- **Other settings**, readable because the app needs them before you unlock it: language, keyboard shortcut, whether closing
+  the window quits the app, when offline copies are deleted, a random device identifier, and favorites for accounts whose
+  password manager has none (entry IDs only).
 - **Updates:** your choice, the time of the last successful check, the newest version seen, and a loaded update until it is
   installed.
-- **Answers to security questions:** servers you allowed without encryption, key derivation settings, paths and checksums of
-  external programs, and the IDs and key fingerprints of people you share Passbolt entries with.
-- **Mirror rules:** accounts, folders and IDs of copied entries, a revision date or hash of each, and the result of the last
-  run, which can include entry names in error messages.
-- **Auto-type:** the paths of programs you confirmed, with a hash of the entry's ID.
-- **Connected browsers:** a name, the times of connecting and of last use, the accounts you allowed, and the key of the
-  connection, encrypted with the keys of your Bitwarden-compatible accounts. To let browsers find the app, a small file with
-  the app's path is registered with each browser you set up.
+- **Connected browsers:** a name, the times of connecting and of last use, and the key of the connection,
+  encrypted with the keys of your Bitwarden-compatible accounts. To let browsers find the app, a small file with the app's
+  path is registered with each browser you set up.
 - **PIN (if you set one):** a key pair whose private part is encrypted with a key derived from the PIN. The PIN is not stored.
 - **Windows Hello (if you set it up):** a key pair whose private part is encrypted with a key that only Windows Hello can
   produce. The key of Windows Hello itself stays in Windows, in the TPM security chip where Windows uses one. Your face, your
@@ -305,7 +313,8 @@ app. The app writes no log files.
 - Lock all accounts at any time with the lock button; remove an account to delete its stored settings and keys.
 - Removing OmniVault from your browser deletes everything it stored.
 - Removing an account in the desktop app deletes its settings and its offline copy. The app's other files stay until you delete
-  the folder named under [What the app stores on your computer](#what-the-app-stores-on-your-computer).
+  the folder named under [What the app stores on your computer](#what-the-app-stores-on-your-computer), and the entry
+  "OmniVault settings" until you delete it in the keychain of your system.
 - Choose in the desktop app's settings whether it looks for updates.
 - The local helper is removed with `python3 install.py --uninstall` (see [native/README.md](native/README.md)).
 - Your data in Bitwarden, Passbolt and the other password managers is managed through those services.
