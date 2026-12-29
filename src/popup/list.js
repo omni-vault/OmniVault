@@ -102,7 +102,7 @@ export function renderItems() {
 
 function itemNode(i) {
   const quick = (field, label) => el('button', {
-    className: 'secondary',
+    className: 'secondary copies',
     onclick: async (e) => {
       e.stopPropagation();
       try {

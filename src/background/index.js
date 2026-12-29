@@ -409,7 +409,7 @@ async function currentTotp(item, account) {
 async function afterFill(tabId, item, filled, { embedded = [], frameId = 0 } = {}) {
   if (!filled || item?.type !== 'login') return;
   const settings = await getSettings();
-  if (!settings.copyTotpAfterFill) return;
+  if (!settings.copyTotpAfterFill || settings.noCopy) return;
   try {
     const code = (await currentTotp(item, await store.getAccount(item.accountId)))?.code;
     if (!code || !await writeClipboard(code)) return;
@@ -750,6 +750,7 @@ const handlers = {
     const before = language();
     const next = await setSettings(patch);
     if (applyLanguage(next) !== before) setupContextMenu();
+    if (next.noCopy && (await ext.storage.session.get('clipboardPending')).clipboardPending) await clearClipboardNow();
     await applyActionBehavior(next);
     await scheduleAutoSync();
     await syncContentScript();

@@ -4,7 +4,7 @@
 // Shared popup state.
 import { ext } from '../lib/browser.js';
 import { mark } from '../i18n/index.js';
-import { call, el, promptText, t, toast } from './ui.js';
+import { call, el, promptText, setCopyOff, t, toast } from './ui.js';
 
 /** Folder nouns of the providers ('Ordner', 'Gruppe', 'Tresor') in the interface language. */
 const FOLDER_TEXT = {
@@ -41,6 +41,7 @@ export const onRefresh = (fn) => listeners.add(fn);
 
 export async function refresh() {
   S.state = await call('state');
+  setCopyOff(S.state.settings?.noCopy);
   S.items = await call('items', { tabUrl: S.tab?.url, frameOrigins: S.frames });
   for (const fn of listeners) fn();
 }

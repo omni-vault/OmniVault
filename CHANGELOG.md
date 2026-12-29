@@ -32,6 +32,8 @@
   account. New setting: ask for the master passwords at the latest after 4 to 24 hours.
 - **Weaker key derivation than before** (Bitwarden) and **changed keys of Passbolt recipients** stop the action until you
   confirm them; the fingerprint of a new recipient is shown before sharing.
+- **Copying to the clipboard can be turned off** (Settings → Security, off by default): no copy buttons, and neither the
+  keyboard nor selecting text takes anything out of OmniVault.
 - **Websites can be excluded** (Settings → On web pages), and a login without an address offers to store the current one.
 - Stricter content security policy for all pages of the extension.
 - Settings explain what they mean for your security right where you change them.

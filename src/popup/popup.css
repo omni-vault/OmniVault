@@ -409,3 +409,7 @@ details.history .version-head { margin: 8px 0 4px; font-weight: 600; }
 .account-row.locked .badge { opacity: .7; }
 .account-list > .hint { padding: 8px 10px; margin: 0; }
 .account-row .tools button.danger-text:hover { color: var(--danger); }
+
+/* setting "turn off copying": no copy buttons, and text outside input fields cannot be selected */
+.no-copy .copies { display: none !important; }
+.no-copy body { user-select: none; -moz-user-select: none; }
