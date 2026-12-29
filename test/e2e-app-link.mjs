@@ -3,6 +3,7 @@
 // Copyright (c) 2026 Die OmniVault-Mitwirkenden
 // Browser test for the desktop app: Chromium → pairing window and settings → native messaging → simulated app.
 // Usage: node test/e2e-app-link.mjs [path-to-playwright] [screenshot-dir]
+import { createServer } from 'node:http';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,7 +17,17 @@ const FAKE_APP_STATE = join(mkdtempSync(join(tmpdir(), 'omnivault-app-link-')), 
 const state = () => JSON.parse(readFileSync(FAKE_APP_STATE, 'utf8'));
 const set = (patch) => writeFileSync(FAKE_APP_STATE, JSON.stringify({ ...state(), ...patch }));
 writeFileSync(FAKE_APP_STATE, '{"mode":"closed","locked":false}');
-const { ctx, extId, profile } = await launch(chromium, await extensionCopy({ permissions: ['nativeMessaging'] }), { env: { FAKE_APP_STATE } });
+const { ctx, extId, profile } = await launch(chromium, await extensionCopy({ permissions: ['nativeMessaging'], hosts: ['http://127.0.0.1/*'] }), { env: { FAKE_APP_STATE } });
+
+// two sites: localhost and 127.0.0.1 (another site for the browser and for OmniVault)
+const FORM = '<form><input name="user" id="u"><input type="password" id="p"><button>ok</button></form>';
+const server = createServer((req, res) => {
+  const port = server.address().port;
+  res.setHeader('content-type', 'text/html; charset=utf-8');
+  res.end(req.url === '/framed' ? `<h1>framed</h1><iframe width="400" height="200" src="http://127.0.0.1:${port}/login"></iframe>` : req.url === '/empty' ? '<h1>nothing</h1>' : `<h1>login</h1>${FORM}`);
+});
+await new Promise((r) => server.listen(0, r));
+const SITE = `http://localhost:${server.address().port}`;
 
 let failures = 0;
 const check = (cond, msg) => { console.log(`${cond ? 'ok  ' : 'FAIL'} ${msg}`); if (!cond) failures++; };
@@ -110,6 +121,96 @@ try {
   await popup.waitForTimeout(700);
   check(state().shown === 1, 'the app was asked to show its window');
 
+  // logins from the app
+  const msg = (type, payload = {}) => popup.evaluate(([t, p]) => chrome.runtime.sendMessage({ type: t, ...p }).then((r) => { if (!r.ok) throw new Error(r.error); return r.result; }), [type, payload]);
+  const until = async (done) => { for (let i = 0; i < 100; i++) { if (await done()) return true; await popup.waitForTimeout(50); } return false; };
+  const site = await ctx.newPage();
+  await site.goto(`${SITE}/login`);
+  const tabId = await popup.evaluate((u) => chrome.tabs.query({ url: `${u}/*` }).then((l) => l[0].id), 'http://localhost');
+  const asked = () => state().asked ?? [];
+  const question = async (n) => { check(await until(() => asked().length === n), `question ${n} reached the app`); return asked()[n - 1] ?? {}; };
+  const values = (where = site) => where.evaluate(() => `${document.querySelector('#u').value} ${document.querySelector('#p').value}`);
+  const notice = () => site.evaluate(() => !!document.querySelector('omnivault-notice'));
+
+  const [win] = await Promise.all([ctx.waitForEvent('page'), popup.evaluate(() => chrome.windows.create({ url: 'popup.html?window=1', type: 'popup', width: 420, height: 620 }))]);
+  win.on('pageerror', (e) => errors.push(e.message));
+  await win.waitForSelector('#desktop-bar:not([hidden])');
+  await site.bringToFront();
+  await win.waitForSelector('#app-fill');
+  await win.waitForFunction(() => document.querySelector('#desktop-bar [role=status]').textContent.includes('entsperrt'));
+  await win.screenshot({ path: join(shots, 'app-link-bar.png') });
+  await win.click('#app-fill');
+  let q = await question(1);
+  check(q.url === `${SITE}/login` && !q.frame && q.choose === true && q.front === true, `the app gets the address of the page (${JSON.stringify(q)})`);
+  await win.waitForSelector('#app-cancel');
+  await win.screenshot({ path: join(shots, 'app-link-asking.png') });
+  check(await values() === ' ', 'nothing is filled before the confirmation');
+  set({ login: { username: 'anna', password: 'aus-der-app' } });
+  check(await until(async () => await values() === 'anna aus-der-app'), 'the confirmed login is filled');
+  await win.waitForSelector('#app-fill');
+  const leaks = await popup.evaluate(async () => JSON.stringify([await chrome.storage.session.get(), await chrome.storage.local.get()]));
+  check(!leaks.includes('aus-der-app'), 'the password is not kept');
+
+  await win.click('#app-fill');
+  await question(2);
+  await win.click('#app-cancel');
+  check(await until(() => state().ended === 2), 'cancelled in the browser: the app hears it at once');
+  await win.waitForSelector('#app-fill');
+
+  await site.reload();
+  await win.click('#app-fill');
+  await question(3);
+  set({ login: 'no' });
+  check(await until(notice) && await values() === ' ', 'refused in the app: a note, nothing filled');
+
+  await site.goto(`${SITE}/login`);
+  await msg('desktopFill', { tabId });
+  await question(4);
+  await site.goto(SITE.replace('localhost', '127.0.0.1') + '/login');
+  check(await until(() => state().ended === 4), 'the tab went to another site: the question ends');
+  await popup.waitForTimeout(300);
+  check(await values() === ' ', 'and that site gets nothing');
+
+  await site.goto(`${SITE}/framed`);
+  await msg('desktopFill', { tabId });
+  q = await question(5);
+  check(q.url === `${SITE}/framed` && q.frame === `${SITE.replace('localhost', '127.0.0.1')}/login`, 'embedded form: the app gets both addresses');
+  set({ login: { username: 'bert', password: 'rahmen' } });
+  const inner = site.frames().find((f) => f.url().includes('127.0.0.1'));
+  check(await until(async () => await values(inner) === 'bert rahmen'), 'and the form in the frame is filled');
+
+  await site.goto(`${SITE}/empty`);
+  await msg('desktopFill', { tabId });
+  check(await until(notice) && asked().length === 5, 'no login form: the app is not asked');
+
+  await msg('setSettings', { patch: { inlineMenu: true, offerSave: true } });
+  await site.goto(`${SITE}/login`);
+  await site.click('#u');
+  await site.waitForFunction(() => !!document.querySelector('omnivault-inline'));
+  const box = await site.locator('#u').boundingBox();
+  await site.mouse.click(box.x + box.width - 15, box.y + box.height / 2);
+  const menu = () => site.frames().find((f) => f.url().includes('/inline-menu.html'));
+  check(await until(() => !!menu()), 'the list in the login field opens');
+  await menu().waitForSelector('.row.app:not([disabled])');
+  await site.screenshot({ path: join(shots, 'app-link-inline.png') });
+  await menu().click('.row.app');
+  q = await question(6);
+  check(q.url === `${SITE}/login` && !q.choose, 'the list in the login field asks the app');
+  set({ login: { username: 'carla', password: 'aus-der-liste' } });
+  check(await until(async () => await values() === 'carla aus-der-liste'), 'and fills the login');
+
+  set({ mode: 'fresh', locked: true });
+  await site.goto(`${SITE}/login`);
+  await msg('desktopFill', { tabId });
+  await popup.waitForTimeout(500);
+  check(asked().length === 6, 'app not unlocked yet: it waits');
+  set({ mode: 'open', locked: false });
+  await question(7);
+  set({ login: { username: 'dora', password: 'nach-dem-entsperren' } });
+  check(await until(async () => await values() === 'dora nach-dem-entsperren'), 'and fills after unlocking');
+  await win.close();
+  await site.close();
+
   set({ mode: 'impostor' });
   check((await settings()).includes('fehlgeschlagen'), 'a program without the key is refused');
   set({ mode: 'stopped' });
@@ -128,6 +229,7 @@ try {
   failures++;
 } finally {
   await ctx.close();
+  server.close();
 }
 console.log(failures ? `${failures} failed` : 'all ok');
 process.exit(failures ? 1 : 0);

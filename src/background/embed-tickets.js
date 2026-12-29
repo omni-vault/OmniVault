@@ -11,7 +11,7 @@ const MAX_AGE = 15 * 60_000;
 
 /** What each embedded page may ask for. `settings` (the language) needs no ticket. */
 const ALLOWED = {
-  'inline-menu.html': ['inlineItems', 'inlineFill', 'passkeyChoose'],
+  'inline-menu.html': ['inlineItems', 'inlineFill', 'inlineApp', 'passkeyChoose'],
   'save-bar.html': ['pendingSaveInfo', 'savePending', 'dismissPending'],
   'passkey.html': ['passkeyInfo', 'passkeyChoose', 'passkeyCancel', 'popOut'],
 };

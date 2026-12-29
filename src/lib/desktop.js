@@ -163,6 +163,48 @@ async function ask(op) {
   }
 }
 
+/** Whether the user is deciding in the app at the moment. */
+let asking = false;
+let known;
+const report = (state) => { known = state; for (const tell of watchers) tell({ ...state, asking }); };
+
+/**
+ * Asks for the login for a page: `{ url, frame, choose }`, where `frame` is the address of an embedded
+ * form and `choose` asks again even if the app has a confirmed login. The user picks and confirms it in a
+ * window of the app, so the answer can take minutes. Resolves to `{ username, password }`, or to null without telling
+ * why (refused, nothing there, too late, or ended by `signal`).
+ */
+export async function requestLogin(question, signal) {
+  urgent++;
+  release();
+  asking = true;
+  report(known ?? { linked: true });
+  try {
+    return await inTurn(async (host, link) => {
+      let closed;
+      const close = () => { closed ??= host.ask({ op: 'close' }).catch(() => {}); };
+      if (signal.aborted) return null;
+      signal.addEventListener('abort', close);
+      try {
+        const send = await connect(host, link, { front: true, wait: true });
+        if (signal.aborted) return null;
+        const { ok, username, password } = await send({ op: 'fill', ...question });
+        return ok === true && !signal.aborted ? { username: String(username ?? ''), password: String(password ?? '') } : null;
+      } catch (e) {
+        if (signal.aborted) return null;
+        throw e;
+      } finally {
+        close();
+        await closed; // the app has to be done with this connection before the next one
+      }
+    });
+  } finally {
+    urgent--;
+    asking = false;
+    report(known);
+  }
+}
+
 const proven = ({ locked, version }) => ({ linked: true, running: true, sure: true, locked: !!locked, version: String(version) });
 
 /**
@@ -212,6 +254,7 @@ let again = false;
 /** Reports the state to `tell` now and after every change, until the returned function is called. */
 export function watch(tell) {
   watchers.add(tell);
+  if (asking) tell({ ...(known ?? { linked: true }), asking });
   refresh().catch(() => {});
   return () => { watchers.delete(tell); if (!watchers.size) release(); };
 }
@@ -228,7 +271,7 @@ export async function refresh() {
         again = false;
         state = await status();
       }
-      for (const tell of watchers) tell(state);
+      report(state);
       if (!state.running && !again) break;
       if (again) continue;
       try {

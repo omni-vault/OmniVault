@@ -3,7 +3,8 @@
 // If a copy of the MPL was not distributed with this file, You can obtain one at https://mozilla.org/MPL/2.0/.
 // Copyright (c) 2026 Die OmniVault-Mitwirkenden
 // Simulated desktop app as a native-messaging host. FAKE_APP_STATE is a JSON file that the test reads and changes:
-// { mode: 'open' | 'closed' | 'declines' | 'stopped' | 'impostor', locked, code, id, key, shown }
+// { mode: 'open' | 'closed' | 'declines' | 'stopped' | 'impostor', locked, code, id, key, shown, asked, login }
+// `fill` adds the question to `asked` and is answered once the test sets `login`: { username, password }, or 'no'.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Channel, Cipher, code, commitment, hkdf, importPsk, startLink, startPairing } from '../../src/lib/applink.js';
 import { b64, concat, fromB64 } from '../../src/lib/bytes.js';
@@ -46,6 +47,7 @@ async function until(done) {
 let waiting = false;
 let pairing;
 let link;
+let opened;
 const ok = (more) => ({ ok: true, ...more });
 const no = (error) => ({ ok: false, error });
 
@@ -77,6 +79,7 @@ async function handle(m) {
   }
   if (m.op === 'open') {
     if (m.id !== s.id) return no('not-paired');
+    opened = m;
     if (s.mode === 'fresh') { // started, but not unlocked yet
       if (m.wait) await until(() => state().mode !== 'fresh');
       if (state().mode === 'fresh') return no('locked');
@@ -87,10 +90,18 @@ async function handle(m) {
     return ok({ d: b64(reply) });
   }
   if (m.op === 'msg') {
-    const { op, locked } = JSON.parse(new TextDecoder().decode(await link.open(d)));
+    const { op, locked, ...more } = JSON.parse(new TextDecoder().decode(await link.open(d)));
+    const reply = async (r) => ok({ d: b64(await link.seal(new TextEncoder().encode(JSON.stringify(r)))) });
+    if (op === 'fill') {
+      change({ asked: [...(state().asked ?? []), { ...more, front: opened.front }], login: null });
+      await until(() => state().login);
+      const { login } = state();
+      change({ ended: (state().ended ?? 0) + 1 });
+      return reply(login && login !== 'no' ? { ok: true, ...login } : { ok: false, error: 'no' });
+    }
     if (op === 'lock') change({ locked: true });
     if (op === 'wait') await until(() => state().locked !== locked);
-    return ok({ d: b64(await link.seal(new TextEncoder().encode(JSON.stringify({ ok: true, locked: state().locked, version: '0.0.0' })))) });
+    return reply({ ok: true, locked: state().locked, version: '0.0.0' });
   }
   return m.op === 'close' ? ok() : no('unknown-op');
 }

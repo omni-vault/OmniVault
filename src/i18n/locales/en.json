@@ -1374,5 +1374,16 @@
  "Entsperre zuerst die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“.": "First unlock the desktop app and choose “Connect a browser” there under “Settings → Browsers”.",
  "Entsperre die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“. Klicke dann hier auf „Verbinden“. Der Browser fragt eventuell, ob OmniVault mit Programmen auf dem Computer sprechen darf.": "Unlock the desktop app and choose “Connect a browser” there under “Settings → Browsers”. Then click “Connect” here. The browser may ask whether OmniVault may talk to programs on the computer.",
  "Die Verbindung zur Desktop-App trennen? Entferne diesen Browser danach auch in der App unter „Einstellungen → Browser“.": "Disconnect from the desktop app? Then also remove this browser in the app under “Settings → Browsers”.",
- "Verbinde OmniVault im Browser mit der Desktop-App. Bisher zeigt es dann, ob die App gesperrt ist, und kann sie öffnen und sperren. Passwörter tauschen beide noch nicht aus.": "Connect OmniVault in the browser with the desktop app. So far it then shows whether the app is locked, and can open and lock it. The two do not exchange passwords yet."
+ "Die Desktop-App hat keinen Login ausgefüllt.": "The desktop app did not fill in a login.",
+ "Login aus der Desktop-App …": "Login from the desktop app …",
+ "Du bestätigst ihn dort in einem Fenster.": "You confirm it there in a window.",
+ "Bestätige in der Desktop-App.": "Confirm in the desktop app.",
+ "Desktop-App läuft nicht": "Desktop app is not running",
+ "Desktop-App gesperrt": "Desktop app locked",
+ "Desktop-App entsperrt": "Desktop app unlocked",
+ "Login aus App …": "Login from app …",
+ "Du wählst und bestätigst den Login in einem Fenster der Desktop-App. Vorher erfährt der Browser nichts über deine Einträge.": "You choose and confirm the login in a window of the desktop app. Before that, the browser learns nothing about your items.",
+ "In der App suchen": "Search in the app",
+ "Verbinde OmniVault im Browser mit der Desktop-App. Dann kannst du Logins aus der App ausfüllen: Du wählst und bestätigst sie in einem Fenster der App, vorher erfährt der Browser nichts über deine Einträge. OmniVault zeigt außerdem, ob die App gesperrt ist, und kann sie sperren.": "Connect OmniVault in the browser with the desktop app. Then you can fill in logins from the app: you choose and confirm them in a window of the app, and before that the browser learns nothing about your items. OmniVault also shows whether the app is locked, and can lock it.",
+ "Der Browser bekommt nur, was du in der App bestätigst. Dieselbe Adresse bekommt denselben Login danach ohne neue Rückfrage, bis die App gesperrt wird. Welche Konten dieser Browser benutzen darf, legst du in der App unter „Einstellungen → Browser“ fest.": "The browser gets only what you confirm in the app. After that, the same address gets the same login without another question until the app is locked. You choose which accounts this browser may use in the app under “Settings → Browsers”."
 }

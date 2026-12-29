@@ -1325,5 +1325,16 @@
  "Entsperre zuerst die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“.": "まずデスクトップアプリのロックを解除し、「設定 → ブラウザー」で「ブラウザーを接続」を選んでください。",
  "Entsperre die Desktop-App und wähle dort unter „Einstellungen → Browser“ den Knopf „Browser verbinden“. Klicke dann hier auf „Verbinden“. Der Browser fragt eventuell, ob OmniVault mit Programmen auf dem Computer sprechen darf.": "デスクトップアプリのロックを解除し、「設定 → ブラウザー」で「ブラウザーを接続」を選んでください。その後、ここで「接続」をクリックします。OmniVault がコンピューター上のプログラムと通信してよいか、ブラウザーが確認する場合があります。",
  "Die Verbindung zur Desktop-App trennen? Entferne diesen Browser danach auch in der App unter „Einstellungen → Browser“.": "デスクトップアプリから切断しますか？その後、アプリの「設定 → ブラウザー」でもこのブラウザーを削除してください。",
- "Verbinde OmniVault im Browser mit der Desktop-App. Bisher zeigt es dann, ob die App gesperrt ist, und kann sie öffnen und sperren. Passwörter tauschen beide noch nicht aus.": "ブラウザーの OmniVault をデスクトップアプリと接続します。現在は、アプリがロックされているかの表示と、アプリを開く・ロックする操作ができます。パスワードはまだやり取りしません。"
+ "Die Desktop-App hat keinen Login ausgefüllt.": "デスクトップアプリはログイン情報を入力しませんでした。",
+ "Login aus der Desktop-App …": "デスクトップアプリのログイン情報…",
+ "Du bestätigst ihn dort in einem Fenster.": "アプリのウィンドウで確認します。",
+ "Bestätige in der Desktop-App.": "デスクトップアプリで確認してください。",
+ "Desktop-App läuft nicht": "デスクトップアプリは起動していません",
+ "Desktop-App gesperrt": "デスクトップアプリはロック中",
+ "Desktop-App entsperrt": "デスクトップアプリはロック解除済み",
+ "Login aus App …": "アプリから入力…",
+ "Du wählst und bestätigst den Login in einem Fenster der Desktop-App. Vorher erfährt der Browser nichts über deine Einträge.": "ログイン情報はデスクトップアプリのウィンドウで選択し、確認します。それまでブラウザーは項目について何も知りません。",
+ "In der App suchen": "アプリで検索",
+ "Verbinde OmniVault im Browser mit der Desktop-App. Dann kannst du Logins aus der App ausfüllen: Du wählst und bestätigst sie in einem Fenster der App, vorher erfährt der Browser nichts über deine Einträge. OmniVault zeigt außerdem, ob die App gesperrt ist, und kann sie sperren.": "ブラウザーの OmniVault をデスクトップアプリに接続します。接続すると、アプリのログイン情報を入力できます。アプリのウィンドウで選択して確認するまで、ブラウザーは項目について何も知りません。また、アプリがロックされているかを表示し、ロックすることもできます。",
+ "Der Browser bekommt nur, was du in der App bestätigst. Dieselbe Adresse bekommt denselben Login danach ohne neue Rückfrage, bis die App gesperrt wird. Welche Konten dieser Browser benutzen darf, legst du in der App unter „Einstellungen → Browser“ fest.": "ブラウザーが受け取るのは、アプリで確認したものだけです。その後アプリがロックされるまで、同じアドレスには同じログイン情報が再確認なしで渡されます。このブラウザーが使用できるアカウントは、アプリの「設定 → ブラウザー」で選びます。"
 }
